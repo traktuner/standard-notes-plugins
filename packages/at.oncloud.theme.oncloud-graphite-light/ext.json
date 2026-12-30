@@ -6,7 +6,6 @@
   "version": "1.0.0",
   "description": "oncloud Graphite, light variant",
   "url": "https://traktuner.github.io/standard-notes-plugins/packages/at.oncloud.theme.oncloud-graphite-light/theme.css",
-  "latest_url": "https://cdn.jsdelivr.net/gh/traktuner/standard-notes-plugins@main/packages/at.oncloud.theme.oncloud-graphite-light/ext.json",
   "dock_icon": {
     "type": "circle",
     "background_color": "#5F5688",

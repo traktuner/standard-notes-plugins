@@ -6,7 +6,6 @@
   "version": "1.0.0",
   "description": "oncloud Open Corner, light variant",
   "url": "https://traktuner.github.io/standard-notes-plugins/packages/at.oncloud.theme.oncloud-open-corner-light/theme.css",
-  "latest_url": "https://cdn.jsdelivr.net/gh/traktuner/standard-notes-plugins@main/packages/at.oncloud.theme.oncloud-open-corner-light/ext.json",
   "dock_icon": {
     "type": "circle",
     "background_color": "#574F8C",
