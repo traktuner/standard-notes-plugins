@@ -6,7 +6,7 @@
   "version": "1.0.0",
   "description": "Fern, light variant",
   "url": "https://traktuner.github.io/standard-notes-plugins/packages/at.oncloud.theme.fern-light/theme.css",
-  "latest_url": "https://traktuner.github.io/standard-notes-plugins/packages/at.oncloud.theme.fern-light/ext.json",
+  "latest_url": "https://cdn.jsdelivr.net/gh/traktuner/standard-notes-plugins@main/packages/at.oncloud.theme.fern-light/ext.json",
   "dock_icon": {
     "type": "circle",
     "background_color": "#35752F",
