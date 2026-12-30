@@ -13,6 +13,9 @@ document.querySelector('#add').addEventListener('click', () => {
 })
 
 function fieldRow(field) {
+  if (field.label && !field.value) {
+    return el('div', { class: 'row' }, el('span', { class: 'label' }, field.label), el('span', { class: 'value muted' }, '—'))
+  }
   let shown = !field.secret
   const value = el('span', { class: 'value' })
   const show = () => (value.textContent = shown ? field.value : '••••••••••')

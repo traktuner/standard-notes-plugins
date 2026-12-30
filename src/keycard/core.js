@@ -17,10 +17,10 @@
   }
 
   function parseLine(line, today) {
-    const match = line.match(/^\s*([^:=]{1,40}?)\s*[:=]\s+(\S.*?)\s*$/)
+    const match = line.match(/^\s*([^:=]{1,40}?)\s*[:=](?:\s+(.*?))?\s*$/)
     if (!match) return { label: '', value: line.trim(), secret: looksSecret(line.trim()) }
-    const [, label, value] = match
-    const field = { label, value, secret: SECRET.test(label) || looksSecret(value) }
+    const [, label, value = ''] = match
+    const field = { label, value, secret: value !== '' && (SECRET.test(label) || looksSecret(value)) }
     if (EXPIRY.test(label)) {
       const date = parseDate(value)
       if (date) Object.assign(field, { secret: false, daysLeft: daysLeft(date, today) })

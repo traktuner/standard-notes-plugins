@@ -134,10 +134,10 @@ function rawEditor(note) {
   }
 
   function parseLine(line, today) {
-    const match = line.match(/^\s*([^:=]{1,40}?)\s*[:=]\s+(\S.*?)\s*$/)
+    const match = line.match(/^\s*([^:=]{1,40}?)\s*[:=](?:\s+(.*?))?\s*$/)
     if (!match) return { label: '', value: line.trim(), secret: looksSecret(line.trim()) }
-    const [, label, value] = match
-    const field = { label, value, secret: SECRET.test(label) || looksSecret(value) }
+    const [, label, value = ''] = match
+    const field = { label, value, secret: value !== '' && (SECRET.test(label) || looksSecret(value)) }
     if (EXPIRY.test(label)) {
       const date = parseDate(value)
       if (date) Object.assign(field, { secret: false, daysLeft: daysLeft(date, today) })
@@ -186,6 +186,9 @@ document.querySelector('#add').addEventListener('click', () => {
 })
 
 function fieldRow(field) {
+  if (field.label && !field.value) {
+    return el('div', { class: 'row' }, el('span', { class: 'label' }, field.label), el('span', { class: 'value muted' }, '—'))
+  }
   let shown = !field.secret
   const value = el('span', { class: 'value' })
   const show = () => (value.textContent = shown ? field.value : '••••••••••')

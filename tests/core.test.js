@@ -49,3 +49,9 @@ test('start and stop only touch the running line', () => {
   assert.strictEqual(TimeLog.stop(started, new Date(2027, 0, 6, 9, 0)), null)
   assert.strictEqual(TimeLog.stop('2027-01-04 2 h x', new Date()), null)
 })
+
+test('key card keeps the label of an empty field', () => {
+  const [entry] = KeyCard.parse('Name: \nUser: \nSecret: \nhttps://example.org/a', new Date())
+  assert.deepStrictEqual(entry.fields.map((f) => [f.label, f.value, f.secret]),
+    [['User', '', false], ['Secret', '', false], ['', 'https://example.org/a', false]])
+})
