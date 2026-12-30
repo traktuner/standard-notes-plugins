@@ -1,0 +1,16 @@
+{
+  "identifier": "at.oncloud.theme.oncloud-open-corner-light",
+  "name": "oncloud Open Corner Light",
+  "content_type": "SN|Theme",
+  "area": "themes",
+  "version": "1.0.0",
+  "description": "oncloud Open Corner, light variant",
+  "url": "https://traktuner.github.io/standard-notes-plugins/packages/at.oncloud.theme.oncloud-open-corner-light/theme.css",
+  "latest_url": "https://traktuner.github.io/standard-notes-plugins/packages/at.oncloud.theme.oncloud-open-corner-light/ext.json",
+  "dock_icon": {
+    "type": "circle",
+    "background_color": "#574F8C",
+    "foreground_color": "#F7F8FA",
+    "border_color": "#574F8C"
+  }
+}

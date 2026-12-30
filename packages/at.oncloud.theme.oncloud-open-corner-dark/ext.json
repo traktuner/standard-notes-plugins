@@ -1,0 +1,16 @@
+{
+  "identifier": "at.oncloud.theme.oncloud-open-corner-dark",
+  "name": "oncloud Open Corner Dark",
+  "content_type": "SN|Theme",
+  "area": "themes",
+  "version": "1.0.0",
+  "description": "oncloud Open Corner, dark variant",
+  "url": "https://traktuner.github.io/standard-notes-plugins/packages/at.oncloud.theme.oncloud-open-corner-dark/theme.css",
+  "latest_url": "https://traktuner.github.io/standard-notes-plugins/packages/at.oncloud.theme.oncloud-open-corner-dark/ext.json",
+  "dock_icon": {
+    "type": "circle",
+    "background_color": "#ACA4DA",
+    "foreground_color": "#17191D",
+    "border_color": "#ACA4DA"
+  }
+}

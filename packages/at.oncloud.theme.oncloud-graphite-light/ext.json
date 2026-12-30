@@ -1,0 +1,16 @@
+{
+  "identifier": "at.oncloud.theme.oncloud-graphite-light",
+  "name": "oncloud Graphite Light",
+  "content_type": "SN|Theme",
+  "area": "themes",
+  "version": "1.0.0",
+  "description": "oncloud Graphite, light variant",
+  "url": "https://traktuner.github.io/standard-notes-plugins/packages/at.oncloud.theme.oncloud-graphite-light/theme.css",
+  "latest_url": "https://traktuner.github.io/standard-notes-plugins/packages/at.oncloud.theme.oncloud-graphite-light/ext.json",
+  "dock_icon": {
+    "type": "circle",
+    "background_color": "#5F5688",
+    "foreground_color": "#F7F8FA",
+    "border_color": "#5F5688"
+  }
+}

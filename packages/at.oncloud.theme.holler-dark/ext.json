@@ -1,0 +1,16 @@
+{
+  "identifier": "at.oncloud.theme.holler-dark",
+  "name": "Holler Dark",
+  "content_type": "SN|Theme",
+  "area": "themes",
+  "version": "1.0.0",
+  "description": "Holler, dark variant",
+  "url": "https://traktuner.github.io/standard-notes-plugins/packages/at.oncloud.theme.holler-dark/theme.css",
+  "latest_url": "https://traktuner.github.io/standard-notes-plugins/packages/at.oncloud.theme.holler-dark/ext.json",
+  "dock_icon": {
+    "type": "circle",
+    "background_color": "#E4D796",
+    "foreground_color": "#1A1606",
+    "border_color": "#E4D796"
+  }
+}

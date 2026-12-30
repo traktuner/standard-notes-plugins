@@ -1,0 +1,16 @@
+{
+  "identifier": "at.oncloud.theme.raspberry-light",
+  "name": "Raspberry Light",
+  "content_type": "SN|Theme",
+  "area": "themes",
+  "version": "1.0.0",
+  "description": "Raspberry, light variant",
+  "url": "https://traktuner.github.io/standard-notes-plugins/packages/at.oncloud.theme.raspberry-light/theme.css",
+  "latest_url": "https://traktuner.github.io/standard-notes-plugins/packages/at.oncloud.theme.raspberry-light/ext.json",
+  "dock_icon": {
+    "type": "circle",
+    "background_color": "#B52A62",
+    "foreground_color": "#FDF5FA",
+    "border_color": "#B52A62"
+  }
+}

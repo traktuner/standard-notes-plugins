@@ -1,0 +1,16 @@
+{
+  "identifier": "at.oncloud.theme.patina-light",
+  "name": "Patina Light",
+  "content_type": "SN|Theme",
+  "area": "themes",
+  "version": "1.0.0",
+  "description": "Patina, light variant",
+  "url": "https://traktuner.github.io/standard-notes-plugins/packages/at.oncloud.theme.patina-light/theme.css",
+  "latest_url": "https://traktuner.github.io/standard-notes-plugins/packages/at.oncloud.theme.patina-light/ext.json",
+  "dock_icon": {
+    "type": "circle",
+    "background_color": "#A04A02",
+    "foreground_color": "#FFF9F5",
+    "border_color": "#A04A02"
+  }
+}

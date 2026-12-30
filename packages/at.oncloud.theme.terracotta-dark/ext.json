@@ -1,0 +1,16 @@
+{
+  "identifier": "at.oncloud.theme.terracotta-dark",
+  "name": "Terracotta Dark",
+  "content_type": "SN|Theme",
+  "area": "themes",
+  "version": "1.0.0",
+  "description": "Terracotta, dark variant",
+  "url": "https://traktuner.github.io/standard-notes-plugins/packages/at.oncloud.theme.terracotta-dark/theme.css",
+  "latest_url": "https://traktuner.github.io/standard-notes-plugins/packages/at.oncloud.theme.terracotta-dark/ext.json",
+  "dock_icon": {
+    "type": "circle",
+    "background_color": "#F2976B",
+    "foreground_color": "#1F1210",
+    "border_color": "#F2976B"
+  }
+}

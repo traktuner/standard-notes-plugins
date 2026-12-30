@@ -1,0 +1,16 @@
+{
+  "identifier": "at.oncloud.theme.raspberry-dark",
+  "name": "Raspberry Dark",
+  "content_type": "SN|Theme",
+  "area": "themes",
+  "version": "1.0.0",
+  "description": "Raspberry, dark variant",
+  "url": "https://traktuner.github.io/standard-notes-plugins/packages/at.oncloud.theme.raspberry-dark/theme.css",
+  "latest_url": "https://traktuner.github.io/standard-notes-plugins/packages/at.oncloud.theme.raspberry-dark/ext.json",
+  "dock_icon": {
+    "type": "circle",
+    "background_color": "#E57F9F",
+    "foreground_color": "#27131F",
+    "border_color": "#E57F9F"
+  }
+}

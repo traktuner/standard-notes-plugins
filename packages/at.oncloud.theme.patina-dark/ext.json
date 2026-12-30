@@ -1,0 +1,16 @@
+{
+  "identifier": "at.oncloud.theme.patina-dark",
+  "name": "Patina Dark",
+  "content_type": "SN|Theme",
+  "area": "themes",
+  "version": "1.0.0",
+  "description": "Patina, dark variant",
+  "url": "https://traktuner.github.io/standard-notes-plugins/packages/at.oncloud.theme.patina-dark/theme.css",
+  "latest_url": "https://traktuner.github.io/standard-notes-plugins/packages/at.oncloud.theme.patina-dark/ext.json",
+  "dock_icon": {
+    "type": "circle",
+    "background_color": "#F09B6B",
+    "foreground_color": "#211209",
+    "border_color": "#F09B6B"
+  }
+}

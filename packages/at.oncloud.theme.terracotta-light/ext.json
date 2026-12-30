@@ -1,0 +1,16 @@
+{
+  "identifier": "at.oncloud.theme.terracotta-light",
+  "name": "Terracotta Light",
+  "content_type": "SN|Theme",
+  "area": "themes",
+  "version": "1.0.0",
+  "description": "Terracotta, light variant",
+  "url": "https://traktuner.github.io/standard-notes-plugins/packages/at.oncloud.theme.terracotta-light/theme.css",
+  "latest_url": "https://traktuner.github.io/standard-notes-plugins/packages/at.oncloud.theme.terracotta-light/ext.json",
+  "dock_icon": {
+    "type": "circle",
+    "background_color": "#AD4818",
+    "foreground_color": "#FEFBFA",
+    "border_color": "#AD4818"
+  }
+}

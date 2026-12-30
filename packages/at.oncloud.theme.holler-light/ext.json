@@ -1,0 +1,16 @@
+{
+  "identifier": "at.oncloud.theme.holler-light",
+  "name": "Holler Light",
+  "content_type": "SN|Theme",
+  "area": "themes",
+  "version": "1.0.0",
+  "description": "Holler, light variant",
+  "url": "https://traktuner.github.io/standard-notes-plugins/packages/at.oncloud.theme.holler-light/theme.css",
+  "latest_url": "https://traktuner.github.io/standard-notes-plugins/packages/at.oncloud.theme.holler-light/ext.json",
+  "dock_icon": {
+    "type": "circle",
+    "background_color": "#7945AB",
+    "foreground_color": "#FBF9FF",
+    "border_color": "#7945AB"
+  }
+}
