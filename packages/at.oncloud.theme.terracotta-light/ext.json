@@ -6,6 +6,8 @@
   "version": "1.0.0",
   "description": "Terracotta, light variant",
   "url": "https://traktuner.github.io/standard-notes-plugins/packages/at.oncloud.theme.terracotta-light/theme.css",
+  "download_url": "https://traktuner.github.io/standard-notes-plugins/packages/at.oncloud.theme.terracotta-light/theme.zip",
+  "latest_url": "https://traktuner.github.io/standard-notes-plugins/packages/at.oncloud.theme.terracotta-light/ext.json",
   "dock_icon": {
     "type": "circle",
     "background_color": "#AD4818",

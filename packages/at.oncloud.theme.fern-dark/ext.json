@@ -6,6 +6,8 @@
   "version": "1.0.0",
   "description": "Fern, dark variant",
   "url": "https://traktuner.github.io/standard-notes-plugins/packages/at.oncloud.theme.fern-dark/theme.css",
+  "download_url": "https://traktuner.github.io/standard-notes-plugins/packages/at.oncloud.theme.fern-dark/theme.zip",
+  "latest_url": "https://traktuner.github.io/standard-notes-plugins/packages/at.oncloud.theme.fern-dark/ext.json",
   "dock_icon": {
     "type": "circle",
     "background_color": "#92BF72",

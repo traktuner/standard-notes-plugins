@@ -6,6 +6,8 @@
   "version": "1.0.0",
   "description": "Raspberry, light variant",
   "url": "https://traktuner.github.io/standard-notes-plugins/packages/at.oncloud.theme.raspberry-light/theme.css",
+  "download_url": "https://traktuner.github.io/standard-notes-plugins/packages/at.oncloud.theme.raspberry-light/theme.zip",
+  "latest_url": "https://traktuner.github.io/standard-notes-plugins/packages/at.oncloud.theme.raspberry-light/ext.json",
   "dock_icon": {
     "type": "circle",
     "background_color": "#B52A62",
