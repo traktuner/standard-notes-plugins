@@ -1,0 +1,13 @@
+{
+  "identifier": "at.oncloud.editor.snippets",
+  "name": "Snippet Builder",
+  "content_type": "SN|Component",
+  "area": "editor-editor",
+  "version": "1.0.0",
+  "description": "Commands and prompts with gaps to fill in",
+  "file_type": "txt",
+  "interchangeable": true,
+  "url": "https://traktuner.github.io/standard-notes-plugins/packages/at.oncloud.editor.snippets/index.html",
+  "download_url": "https://traktuner.github.io/standard-notes-plugins/packages/at.oncloud.editor.snippets/plugin.zip",
+  "latest_url": "https://traktuner.github.io/standard-notes-plugins/packages/at.oncloud.editor.snippets/ext.json"
+}

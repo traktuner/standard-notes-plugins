@@ -1,0 +1,13 @@
+{
+  "identifier": "at.oncloud.editor.timelog",
+  "name": "Time Log",
+  "content_type": "SN|Component",
+  "area": "editor-editor",
+  "version": "1.0.0",
+  "description": "Work, standby and call-out hours with monthly totals",
+  "file_type": "txt",
+  "interchangeable": true,
+  "url": "https://traktuner.github.io/standard-notes-plugins/packages/at.oncloud.editor.timelog/index.html",
+  "download_url": "https://traktuner.github.io/standard-notes-plugins/packages/at.oncloud.editor.timelog/plugin.zip",
+  "latest_url": "https://traktuner.github.io/standard-notes-plugins/packages/at.oncloud.editor.timelog/ext.json"
+}

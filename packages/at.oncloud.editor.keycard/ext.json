@@ -1,0 +1,13 @@
+{
+  "identifier": "at.oncloud.editor.keycard",
+  "name": "Key Card",
+  "content_type": "SN|Component",
+  "area": "editor-editor",
+  "version": "1.0.0",
+  "description": "Masked secrets with copy buttons and expiry warnings",
+  "file_type": "txt",
+  "interchangeable": true,
+  "url": "https://traktuner.github.io/standard-notes-plugins/packages/at.oncloud.editor.keycard/index.html",
+  "download_url": "https://traktuner.github.io/standard-notes-plugins/packages/at.oncloud.editor.keycard/plugin.zip",
+  "latest_url": "https://traktuner.github.io/standard-notes-plugins/packages/at.oncloud.editor.keycard/ext.json"
+}

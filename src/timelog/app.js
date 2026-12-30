@@ -1,0 +1,48 @@
+let view = 'log'
+let message = ''
+const main = document.querySelector('main')
+const note = connectNote({ preview: TimeLog.preview, render: (_, isNewNote) => { if (isNewNote) { view = 'log'; message = '' } draw() } })
+document.querySelector('#log').addEventListener('click', () => { view = 'log'; draw() })
+document.querySelector('#text').addEventListener('click', () => { view = 'text'; draw() })
+
+const type = () => document.querySelector('#type').value
+const description = () => document.querySelector('#what').value.trim()
+document.querySelector('#start').addEventListener('click', () => {
+  if (note.locked) return
+  if (TimeLog.parse(note.text).entries.some((entry) => entry.open)) message = 'An entry is already running. Stop it first.'
+  else {
+    note.save(TimeLog.start(note.text, new Date(), type(), description()))
+    message = ''
+  }
+  draw()
+})
+document.querySelector('#stop').addEventListener('click', () => {
+  if (note.locked) return
+  const next = TimeLog.stop(note.text, new Date())
+  if (next === null) message = 'Nothing to stop, or the running entry is older than a day. Fix it in the text view.'
+  else {
+    note.save(next)
+    message = ''
+  }
+  draw()
+})
+
+function draw() {
+  main.replaceChildren()
+  if (view === 'text') return main.append(rawEditor(note))
+  const { entries, skipped } = TimeLog.parse(note.text)
+  if (message) main.append(el('p', { class: 'warn' }, `▲ ${message}`))
+  const open = entries.find((entry) => entry.open)
+  if (open) main.append(el('p', {}, `● Running since ${new Date(open.start).toLocaleString()} ${open.text}`))
+  const totals = TimeLog.totals(entries)
+  if (totals.length) {
+    const table = el('table', {}, el('tr', {}, ...['Month', 'Work', 'Standby', 'Call-out'].map((head) => el('th', {}, head))),
+      ...totals.map(([month, sum]) => el('tr', {}, ...[month, TimeLog.hm(sum.work), TimeLog.hm(sum.standby), TimeLog.hm(sum.callout)].map((cell) => el('td', {}, cell)))))
+    const csv = () => ['month;work;standby;callout', ...totals.map(([month, sum]) => [month, TimeLog.hm(sum.work), TimeLog.hm(sum.standby), TimeLog.hm(sum.callout)].join(';'))].join('\n')
+    const copy = el('button', { onclick: () => copyText(csv(), copy) }, 'Copy totals')
+    main.append(table, el('div', { class: 'row' }, copy))
+  } else main.append(el('p', { class: 'muted' }, 'Press Start, or write lines such as "2027-01-05 08:00-16:30 pause 30 Website".'))
+  if (skipped.length) {
+    main.append(el('details', {}, el('summary', { class: 'warn' }, `▲ ${skipped.length} lines not counted`), el('pre', {}, skipped.join('\n'))))
+  }
+}
