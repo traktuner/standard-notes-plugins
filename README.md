@@ -19,6 +19,7 @@ Choose an editor for a note with the note type button above the text. The note s
 An editor sees only the note that you open with it. These editors make no network request.
 
 - **Key Card:** lines such as `Secret: value` are masked and get a copy button. `Expires: 2027-03-01` shows a warning.
+  When it opens a note, it replaces the list preview so that no value shows there.
 - **Snippet Builder:** write `{{server}}` or `{{lines|100}}` in a command or prompt and fill the gaps.
 - **Time Log:** Start and Stop, or lines such as `2027-01-05 08:00-16:30 pause 30 Website`.
 

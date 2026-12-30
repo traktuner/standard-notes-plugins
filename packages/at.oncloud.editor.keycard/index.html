@@ -32,22 +32,25 @@ table { border-collapse: collapse; width: 100%; } td, th { text-align: left; pad
 //# sourceMappingURL=dist.js.map
 </script>
 <script>
-// Connects an editor to the open note. Nothing is written until the user changes something.
-function connectNote({ render, preview }) {
+// Connects an editor to the open note. Nothing is written until the user changes something, except with
+// protectPreview: it replaces a list preview that could show a secret, as soon as the note opens.
+function connectNote({ render, preview, protectPreview = false }) {
   let note = null
   let relay = null
+  const write = (target, text) => {
+    relay.saveItemWithPresave(target, () => {
+      target.content.text = text
+      target.content.preview_plain = preview(text)
+      target.content.preview_html = undefined
+    })
+  }
   const api = {
     text: '',
     locked: false,
     save(text) {
       if (!note || api.locked || text === api.text) return
       api.text = text
-      const target = note
-      relay.saveItemWithPresave(target, () => {
-        target.content.text = text
-        target.content.preview_plain = preview(text)
-        target.content.preview_html = undefined
-      })
+      write(note, text)
     },
   }
   relay = new ComponentRelay({
@@ -61,6 +64,7 @@ function connectNote({ render, preview }) {
     const appData = item.content.appData && item.content.appData['org.standardnotes.sn']
     api.locked = Boolean(appData && appData.locked)
     const text = item.content.text || ''
+    if (protectPreview && !api.locked && text && item.content.preview_plain !== preview(text)) write(item, text)
     if (item.isMetadataUpdate || (sameNote && text === api.text)) return
     api.text = text
     render(api, !sameNote)
@@ -173,7 +177,7 @@ function rawEditor(note) {
 <script>
 let view = 'cards'
 const main = document.querySelector('main')
-const note = connectNote({ preview: KeyCard.preview, render: (_, isNewNote) => { if (isNewNote) view = 'cards'; draw() } })
+const note = connectNote({ preview: KeyCard.preview, protectPreview: true, render: (_, isNewNote) => { if (isNewNote) view = 'cards'; draw() } })
 
 document.querySelector('#cards').addEventListener('click', () => { view = 'cards'; draw() })
 document.querySelector('#text').addEventListener('click', () => { view = 'text'; draw() })

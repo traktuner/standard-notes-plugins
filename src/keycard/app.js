@@ -1,6 +1,6 @@
 let view = 'cards'
 const main = document.querySelector('main')
-const note = connectNote({ preview: KeyCard.preview, render: (_, isNewNote) => { if (isNewNote) view = 'cards'; draw() } })
+const note = connectNote({ preview: KeyCard.preview, protectPreview: true, render: (_, isNewNote) => { if (isNewNote) view = 'cards'; draw() } })
 
 document.querySelector('#cards').addEventListener('click', () => { view = 'cards'; draw() })
 document.querySelector('#text').addEventListener('click', () => { view = 'text'; draw() })
