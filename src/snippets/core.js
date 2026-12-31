@@ -6,7 +6,7 @@
   function parse(text) {
     const snippets = []
     const push = (title, body) => {
-      if (body.trim()) snippets.push({ title: title || `Snippet ${snippets.length + 1}`, body: body.replace(/^\n+|\s+$/g, '') })
+      if (body.trim()) snippets.push({ title: title || `Snippet ${snippets.length + 1}`, body: body.replace(/^\n+/, '').trimEnd() })
     }
     let title = ''
     let loose = []
@@ -27,8 +27,13 @@
       loose = []
     }
     for (const line of text.split('\n')) {
-      const mark = line.match(/^(`{3,})(.*)$/)
-      if (block !== null) {
+      const mark = line.match(/^(`{3,})([^`]*)$/)
+      const oneLine = block === null && line.match(/^```([^`]+)```\s*$/)
+      if (oneLine) {
+        flush()
+        push(title, oneLine[1])
+        title = ''
+      } else if (block !== null) {
         if (mark && mark[1].length >= fence.length && !mark[2].trim()) {
           push(title, block.join('\n'))
           block = null
@@ -38,7 +43,7 @@
         flush()
         fence = mark[1]
         block = []
-      } else if (/^\s*---\s*$/.test(line)) flush()
+      } else if (line.trim() === '---') flush()
       else if (/^#+\s/.test(line) && !loose.some((entry) => entry.trim())) {
         title = line.replace(/^#+\s*/, '').trim()
         loose = []
@@ -49,11 +54,14 @@
     return snippets
   }
 
+  // "{{ x | filter }}" belongs to a template language, so a default needs "|" without a space before it.
+  const isGap = (raw, fallback) => NAME.test(raw.trim()) && !(fallback !== undefined && /\s$/.test(raw))
+
   function holes(body) {
     const found = new Map()
     for (const [, raw, fallback] of body.matchAll(HOLE)) {
       const name = raw.trim()
-      if (!NAME.test(name)) continue
+      if (!isGap(raw, fallback)) continue
       if (!found.has(name) || (found.get(name) === undefined && fallback !== undefined)) found.set(name, fallback)
     }
     return [...found].map(([name, fallback]) => ({ name, fallback: fallback ?? '', optional: fallback !== undefined }))
@@ -62,9 +70,9 @@
   // A gap with a default ("{{x|}}" too) may be left or made empty. A gap without one stays visible until filled.
   function fill(body, values) {
     const gaps = new Map(holes(body).map((hole) => [hole.name, hole]))
-    return body.replace(HOLE, (whole, raw) => {
+    return body.replace(HOLE, (whole, raw, fallback) => {
       const hole = gaps.get(raw.trim())
-      if (!hole) return whole
+      if (!hole || !isGap(raw, fallback)) return whole
       const typed = Object.hasOwn(values, hole.name) ? values[hole.name] : undefined
       if (hole.optional) return typed ?? hole.fallback
       return typed || whole

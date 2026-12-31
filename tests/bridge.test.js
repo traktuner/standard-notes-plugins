@@ -42,7 +42,7 @@ test('a locked note is not written, is reported, and redraws when the lock chang
   const locked = { appData: { 'org.standardnotes.sn': { locked: true } } }
   host.send(host.item(locked))
   assert.strictEqual(host.saves.length, 0)
-  assert.strictEqual(host.note.staleLockedPreview, true)
+  assert.strictEqual(host.note.stalePreview, true)
   host.note.save('changed')
   assert.strictEqual(host.saves.length, 0)
   host.send(host.item({}, { isMetadataUpdate: true }))
@@ -57,4 +57,20 @@ test('a synced change is shown and the next save builds on it', () => {
   host.note.save('from the phone!')
   assert.strictEqual(host.saves.at(-1).title, 'new title')
   assert.strictEqual(host.renders.at(-1)[0], 'from the phone')
+})
+
+test('a history revision is not written and is reported', () => {
+  const host = open({ protectPreview: true })
+  host.send(host.item({ text: 'secret', preview_plain: 'secret' }, { updated_at: new Date(0).toISOString() }))
+  assert.strictEqual(host.saves.length, 0)
+  assert.strictEqual(host.note.stalePreview, true)
+})
+
+test('a late echo of own typing does not replace newer text', () => {
+  const host = open()
+  host.send(host.item({ text: '' }))
+  host.note.save('a')
+  host.note.save('ab')
+  host.send(host.item({ text: 'a', title: 't' }))
+  assert.strictEqual(host.note.text, 'ab')
 })

@@ -3,7 +3,7 @@
   "name": "Snippet Builder",
   "content_type": "SN|Component",
   "area": "editor-editor",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Commands and prompts with gaps to fill in",
   "file_type": "txt",
   "interchangeable": true,

@@ -36,8 +36,8 @@ function fieldRow(field) {
 function draw() {
   main.replaceChildren()
   if (view === 'text') return main.append(rawEditor(note))
-  if (note.staleLockedPreview) {
-    main.append(el('p', { class: 'warn' }, '▲ This note is locked, so its preview in the note list may still show secrets. Unlock it once to replace the preview.'))
+  if (note.stalePreview) {
+    main.append(el('p', { class: 'warn' }, '▲ The preview in the note list may still show secrets. It is replaced when the note is unlocked and synced, or after your next change.'))
   }
   const entries = KeyCard.parse(note.text)
   if (!entries.length) main.append(el('p', { class: 'muted' }, 'Add an entry, or write lines such as "Secret: value" in the text view.'))

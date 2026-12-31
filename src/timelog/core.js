@@ -2,24 +2,27 @@
   const LINE = /^\s*(?:(\d{4})-(\d{2})-(\d{2})|(\d{1,2})\.(\d{1,2})\.(\d{4}))\s+(.*)$/
   const RANGE = /^(\d{1,2}):(\d{2})\s*[-–](?:\s*(\d{1,2}):(\d{2}))?(?=\s|$)/
   const HOURS = /^(\d+(?:[.,]\d+)?)\s*(?:h|std\.?|stunden?|hours?)(?![\p{L}\p{N}])(?:\s*(\d{1,2})\s*(?:min|m)(?![\p{L}\p{N}]))?/iu
-  // "pause 30", "Pause: 30", "pause 30min", "pause 1h", "pause 0:30"
-  const PAUSE = /(?<![\p{L}])(?:pause|break)\s*[:=]?\s*(?:(\d{1,2}):(\d{2})|(\d+(?:[.,]\d+)?)\s*(h|std|min|m)?)(?![\p{L}\p{N}:.,])/iu
-  // Anything that still looks like a break after that is an error, so the line is listed and not counted.
-  const BAD_PAUSE = /(?<![\p{L}])(?:pause|break)\s*[:=]?\s*\d|\d\s*(?:h|min|m)?\s+(?:pause|break)(?![\p{L}])/iu
-  const TYPE = /(?<callout>(?<![\p{L}])(?:einsatz|einsätze|call-?out)(?![\p{L}]))|(?<standby>bereitschaft|stand-?by)/iu
-  // Written by Start before a description that would otherwise be read as a time or a type.
-  const MARK = '· '
+  // Accepted breaks: "pause 30", "Pause: 30 min", "pause 1 Std.", "pause 0,5 Stunden", "pause 0:30"
+  const UNIT = '(h|std|stunden?|hours?|min|mins|minuten?|minutes?|m)\\.?'
+  const PAUSE = new RegExp(`(?<![^\\s,;(])(?:pause|break) ?[:=]? ?(?:(\\d{1,2}):(\\d{2})|(\\d+(?:[.,]\\d+)?)(?: ?${UNIT})?)(?![\\p{L}\\p{N}]|[:.,]\\d| ?[-–+] ?\\d)`, 'iu')
+  // Another time or duration in the rest of a line means that the line is not understood.
+  const MORE = /\d{1,2}:\d{2}|[-–] ?\d{1,2}[.:]\d{2}|\d ?(?:h|std|stunden?|hours?|min|minuten?|minutes?)(?![\p{L}\p{N}])|^[\d+&]/iu
+  const BREAK_WORD = /pause|break/i
+  const AMOUNT = /\d|stunde|minute|viertel|halb/i
+  const TYPE = /(?<callout>(?<![\p{L}])(?:einsatz|einsätze|call[- ]?out)(?![\p{L}]))|(?<standby>bereitschaft|stand[- ]?by)/iu
+  // Text in quotes is a description only. Start uses it when a description could be read as something else.
+  const QUOTED = /"[^"]*"/g
   const pad = (n) => String(n).padStart(2, '0')
 
   function pauseMinutes(match) {
     if (!match) return 0
-    if (match[1]) return +match[1] * 60 + +match[2]
+    if (match[1] !== undefined) return +match[1] * 60 + +match[2]
     const amount = parseFloat(match[3].replace(',', '.'))
-    return Math.round(/^(h|std)$/i.test(match[4] || '') ? amount * 60 : amount)
+    return Math.round(/^(h|std|stunde|hour)/i.test(match[4] || '') ? amount * 60 : amount)
   }
 
   function parseLine(line) {
-    const match = line.match(LINE)
+    const match = line.replace(/\s+/g, ' ').match(LINE)
     if (!match) return null
     const [y, mo, d] = match[1] ? [+match[1], +match[2], +match[3]] : [+match[6], +match[5], +match[4]]
     const date = new Date(y, mo - 1, d)
@@ -41,25 +44,25 @@
         entry.minutes = Math.round((end - start) / 60000)
       }
       rest = rest.slice(all.length).trim()
-      // A second time right after an open start is a typo such as "08:00-16.30".
-      if (entry.open && /^\d/.test(rest)) return null
     } else if (hours) {
       entry.minutes = Math.round(parseFloat(hours[1].replace(',', '.')) * 60) + Number(hours[2] || 0)
       rest = rest.slice(hours[0].length).trim()
     } else return null
-    const literal = rest.startsWith(MARK)
-    if (literal) rest = rest.slice(MARK.length)
-    const pause = rest.match(PAUSE)
-    if (pause) rest = rest.replace(PAUSE, '')
-    if (BAD_PAUSE.test(rest)) return null
+    // Quoted text is taken out before the rest of the line is judged.
+    const quoted = rest.match(QUOTED) || []
+    let plain = rest.replace(QUOTED, '""')
+    const pause = plain.match(PAUSE)
+    if (pause) plain = plain.replace(PAUSE, '').trim()
+    if (MORE.test(plain) || (BREAK_WORD.test(plain) && AMOUNT.test(plain.replace(QUOTED, '')))) return null
     entry.pause = pauseMinutes(pause)
     if (!entry.open) {
       entry.minutes -= entry.pause
       if (entry.minutes < 0) return null
     }
-    const type = literal ? null : rest.match(TYPE)
+    const type = plain.match(TYPE)
     entry.type = !type ? 'work' : type.groups.callout ? 'callout' : 'standby'
-    entry.text = rest.replace(/\s+/g, ' ').trim()
+    let index = 0
+    entry.text = plain.replace(QUOTED, () => quoted[index++].slice(1, -1)).replace(/\s+/g, ' ').trim()
     return entry
   }
 
@@ -91,8 +94,9 @@
   function start(text, now, type, description) {
     const [date, time] = stamp(now)
     const word = { work: '', standby: 'Bereitschaft ', callout: 'Einsatz ' }[type]
-    const mark = type === 'work' && (/^\d/.test(description) || TYPE.test(description)) ? MARK : ''
-    const line = `${date} ${time}- ${word}${mark}${description}`.trimEnd()
+    const clean = description.replace(/"/g, "'")
+    const unclear = BREAK_WORD.test(clean) || MORE.test(clean) || TYPE.test(clean)
+    const line = `${date} ${time}- ${word}${unclear ? `"${clean}"` : clean}`.trimEnd()
     return text.trim() ? `${text.replace(/\s*$/, '')}\n${line}` : line
   }
 

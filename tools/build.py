@@ -8,7 +8,7 @@ import zipfile
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PAGES = "https://traktuner.github.io/standard-notes-plugins"
 # Raise this with every change to an editor: the desktop app downloads a new package only for a higher version.
-EDITOR_VERSION = "1.1.0"
+EDITOR_VERSION = "1.1.1"
 NOTICE = (
     "<!--\nCopyright (C) 2026 traktuner. Licensed under the GNU AGPL, version 3 (see LICENSE).\n"
     "Contains @standardnotes/component-relay 2.2.2, Copyright (C) Standard Notes, GNU AGPL version 3.\n"
@@ -32,7 +32,8 @@ def script(path):
 
 
 def policy(scripts):
-    """Only these exact scripts run, and they cannot send anything. Theme styles come from the app."""
+    """Only these exact scripts run, and they cannot make requests. Theme styles come from the app.
+    This limits mistakes. It does not protect against a changed repository."""
     hashes = " ".join(f"'sha256-{base64.b64encode(hashlib.sha256(body.encode()).digest()).decode()}'" for body in scripts)
     return (
         f"default-src 'none'; script-src {hashes}; style-src 'unsafe-inline' https: http://127.0.0.1:* http://localhost:*; "

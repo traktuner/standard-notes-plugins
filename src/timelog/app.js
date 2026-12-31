@@ -42,8 +42,11 @@ function draw() {
   if (view === 'text') return main.append(rawEditor(note))
   const { entries, skipped } = TimeLog.parse(note.text)
   if (message) main.append(el('p', { class: 'warn' }, `▲ ${message}`))
-  const open = entries.find((entry) => entry.open)
-  if (open) main.append(el('p', {}, `● Running since ${new Date(open.start).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })} ${open.text}`))
+  const running = entries.filter((entry) => entry.open)
+  const open = running[running.length - 1] // the one that Stop closes
+  const since = (entry) => `${new Date(entry.start).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })} ${entry.text}`
+  if (open) main.append(el('p', {}, `● Running since ${since(open)}`))
+  for (const other of running.slice(0, -1)) main.append(el('p', { class: 'warn' }, `▲ Also still open and not counted: ${since(other)}`))
   const totals = TimeLog.totals(entries)
   if (totals.length) {
     const table = el('table', {}, el('tr', {}, ...['Month', 'Work', 'Standby', 'Call-out'].map((head) => el('th', {}, head))),

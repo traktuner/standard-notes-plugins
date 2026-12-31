@@ -1,6 +1,6 @@
 <!doctype html>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-A1NEd8tom+DXkw7WPa4HfyHr8n4dTZluTca16nJXvJk=' 'sha256-b2I0FSlQtSYDik/LqqMLT5CuhkXsvWZgHsweVkqq7Ig=' 'sha256-1Ea2Qjzc+WBIg1Z25+GbMFzK1ccZKN0JbB7cGE0I22Q=' 'sha256-7uYZ8aFlhLxi+vVpwnvepfgjkZglPSwZ+M1/Vo0qDuE='; style-src 'unsafe-inline' https: http://127.0.0.1:* http://localhost:*; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-A1NEd8tom+DXkw7WPa4HfyHr8n4dTZluTca16nJXvJk=' 'sha256-sA5BjefADg2zuMWrBxArdfx3enI49vFP4ENDyY0T2xM=' 'sha256-ryjlPvlNDg7BJaKtaTzYjtG9AWEYWceONkD3uNnPri8=' 'sha256-7uYZ8aFlhLxi+vVpwnvepfgjkZglPSwZ+M1/Vo0qDuE='; style-src 'unsafe-inline' https: http://127.0.0.1:* http://localhost:*; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <!--
@@ -45,6 +45,7 @@ table { border-collapse: collapse; width: 100%; } td, th { text-align: left; pad
 function connectNote({ render, preview, protectPreview = false }) {
   let note = null
   let relay = null
+  let recent = [] // own saves of the last seconds
   const write = (target, text) => {
     relay.saveItemWithPresave(target, () => {
       target.content.text = text
@@ -55,10 +56,11 @@ function connectNote({ render, preview, protectPreview = false }) {
   const api = {
     text: '',
     locked: false,
-    staleLockedPreview: false,
+    stalePreview: false,
     save(text) {
       if (!note || api.locked || text === api.text) return
       api.text = text
+      recent = [...recent.filter((entry) => Date.now() - entry.time < 2000), { text, time: Date.now() }]
       write(note, text)
     },
   }
@@ -74,10 +76,16 @@ function connectNote({ render, preview, protectPreview = false }) {
     note = item
     const appData = item.content.appData && item.content.appData['org.standardnotes.sn']
     api.locked = Boolean(appData && appData.locked)
-    const text = item.content.text || ''
+    let text = item.content.text || ''
+    if (!sameNote) recent = []
+    // The app can send an older state of our own typing after a title or lock change. Keep the newer text.
+    else if (text !== api.text && recent.some((entry) => entry.text === text && Date.now() - entry.time < 2000)) text = api.text
     const unsafe = protectPreview && text !== '' && item.content.preview_plain !== preview(text)
-    api.staleLockedPreview = unsafe && api.locked
-    if (unsafe && !api.locked) write(item, text)
+    // Revision history shows a copy that cannot be saved; the app marks it with the date 1970.
+    // A note that was never synced has the same date, so its preview is replaced after the first sync or edit.
+    const readOnly = item.updated_at !== undefined && new Date(item.updated_at).getTime() === 0
+    api.stalePreview = unsafe && (api.locked || readOnly)
+    if (unsafe && !api.stalePreview) write(item, text)
     const lockChanged = !sameNote || wasLocked !== api.locked
     if (!lockChanged && (item.isMetadataUpdate || text === api.text)) return
     api.text = text
@@ -149,7 +157,7 @@ function rawEditor(note) {
   function parse(text) {
     const snippets = []
     const push = (title, body) => {
-      if (body.trim()) snippets.push({ title: title || `Snippet ${snippets.length + 1}`, body: body.replace(/^\n+|\s+$/g, '') })
+      if (body.trim()) snippets.push({ title: title || `Snippet ${snippets.length + 1}`, body: body.replace(/^\n+/, '').trimEnd() })
     }
     let title = ''
     let loose = []
@@ -170,8 +178,13 @@ function rawEditor(note) {
       loose = []
     }
     for (const line of text.split('\n')) {
-      const mark = line.match(/^(`{3,})(.*)$/)
-      if (block !== null) {
+      const mark = line.match(/^(`{3,})([^`]*)$/)
+      const oneLine = block === null && line.match(/^```([^`]+)```\s*$/)
+      if (oneLine) {
+        flush()
+        push(title, oneLine[1])
+        title = ''
+      } else if (block !== null) {
         if (mark && mark[1].length >= fence.length && !mark[2].trim()) {
           push(title, block.join('\n'))
           block = null
@@ -181,7 +194,7 @@ function rawEditor(note) {
         flush()
         fence = mark[1]
         block = []
-      } else if (/^\s*---\s*$/.test(line)) flush()
+      } else if (line.trim() === '---') flush()
       else if (/^#+\s/.test(line) && !loose.some((entry) => entry.trim())) {
         title = line.replace(/^#+\s*/, '').trim()
         loose = []
@@ -192,11 +205,14 @@ function rawEditor(note) {
     return snippets
   }
 
+  // "{{ x | filter }}" belongs to a template language, so a default needs "|" without a space before it.
+  const isGap = (raw, fallback) => NAME.test(raw.trim()) && !(fallback !== undefined && /\s$/.test(raw))
+
   function holes(body) {
     const found = new Map()
     for (const [, raw, fallback] of body.matchAll(HOLE)) {
       const name = raw.trim()
-      if (!NAME.test(name)) continue
+      if (!isGap(raw, fallback)) continue
       if (!found.has(name) || (found.get(name) === undefined && fallback !== undefined)) found.set(name, fallback)
     }
     return [...found].map(([name, fallback]) => ({ name, fallback: fallback ?? '', optional: fallback !== undefined }))
@@ -205,9 +221,9 @@ function rawEditor(note) {
   // A gap with a default ("{{x|}}" too) may be left or made empty. A gap without one stays visible until filled.
   function fill(body, values) {
     const gaps = new Map(holes(body).map((hole) => [hole.name, hole]))
-    return body.replace(HOLE, (whole, raw) => {
+    return body.replace(HOLE, (whole, raw, fallback) => {
       const hole = gaps.get(raw.trim())
-      if (!hole) return whole
+      if (!hole || !isGap(raw, fallback)) return whole
       const typed = Object.hasOwn(values, hole.name) ? values[hole.name] : undefined
       if (hole.optional) return typed ?? hole.fallback
       return typed || whole

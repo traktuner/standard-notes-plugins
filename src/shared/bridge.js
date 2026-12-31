@@ -3,6 +3,7 @@
 function connectNote({ render, preview, protectPreview = false }) {
   let note = null
   let relay = null
+  let recent = [] // own saves of the last seconds
   const write = (target, text) => {
     relay.saveItemWithPresave(target, () => {
       target.content.text = text
@@ -13,10 +14,11 @@ function connectNote({ render, preview, protectPreview = false }) {
   const api = {
     text: '',
     locked: false,
-    staleLockedPreview: false,
+    stalePreview: false,
     save(text) {
       if (!note || api.locked || text === api.text) return
       api.text = text
+      recent = [...recent.filter((entry) => Date.now() - entry.time < 2000), { text, time: Date.now() }]
       write(note, text)
     },
   }
@@ -32,10 +34,16 @@ function connectNote({ render, preview, protectPreview = false }) {
     note = item
     const appData = item.content.appData && item.content.appData['org.standardnotes.sn']
     api.locked = Boolean(appData && appData.locked)
-    const text = item.content.text || ''
+    let text = item.content.text || ''
+    if (!sameNote) recent = []
+    // The app can send an older state of our own typing after a title or lock change. Keep the newer text.
+    else if (text !== api.text && recent.some((entry) => entry.text === text && Date.now() - entry.time < 2000)) text = api.text
     const unsafe = protectPreview && text !== '' && item.content.preview_plain !== preview(text)
-    api.staleLockedPreview = unsafe && api.locked
-    if (unsafe && !api.locked) write(item, text)
+    // Revision history shows a copy that cannot be saved; the app marks it with the date 1970.
+    // A note that was never synced has the same date, so its preview is replaced after the first sync or edit.
+    const readOnly = item.updated_at !== undefined && new Date(item.updated_at).getTime() === 0
+    api.stalePreview = unsafe && (api.locked || readOnly)
+    if (unsafe && !api.stalePreview) write(item, text)
     const lockChanged = !sameNote || wasLocked !== api.locked
     if (!lockChanged && (item.isMetadataUpdate || text === api.text)) return
     api.text = text
