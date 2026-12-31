@@ -35,6 +35,8 @@ The editor code itself sends nothing; GitHub sees that the page was loaded.
   A break can be `pause 30`, `pause 30min`, `pause 1 Std.` or `pause 0:30`.
   Text in quotes is only a description. Lines that are not understood are listed
   as not counted. Lines that start with `#` are comments. An entry over midnight counts in the month where it starts.
+  Every entry is rounded up to the next quarter hour (0,25 h). Pick another step next to Stop, or write a line
+  such as `# round 30` (minutes, `1` = exact). The setting belongs to that note. The note keeps the real times.
 
 The editor files are built from `src/` with `python3 tools/build.py`; tests run with `node --test tests/*.test.js`.
 Raise `EDITOR_VERSION` in `tools/build.py` with every change to an editor, or the desktop app keeps the old package.

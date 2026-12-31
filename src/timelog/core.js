@@ -13,6 +13,20 @@
   // Text in quotes is a description only. Start uses it when a description could be read as something else.
   const QUOTED = /"[^"]*"/g
   const pad = (n) => String(n).padStart(2, '0')
+  // Every started step counts, a quarter hour unless a line "# round 30" sets other minutes (1 = exact).
+  // The note keeps the real times.
+  const STEP = 15
+  const ROUND = /^[ \t]*#[ \t]*round:?[ \t]*(\d{1,3})[ \t]*$/im
+  const step = (text) => {
+    const match = text.match(ROUND)
+    return match && +match[1] > 0 ? +match[1] : STEP
+  }
+  function setStep(text, minutes) {
+    const line = `# round ${minutes}`
+    if (ROUND.test(text)) return text.replace(ROUND, line)
+    if (minutes === step(text)) return text
+    return text.trim() ? `${line}\n${text}` : line
+  }
 
   function pauseMinutes(match) {
     if (!match) return 0
@@ -21,7 +35,7 @@
     return Math.round(/^(h|std|stunde|hour)/i.test(match[4] || '') ? amount * 60 : amount)
   }
 
-  function parseLine(line) {
+  function parseLine(line, size = STEP) {
     const match = line.replace(/\s+/g, ' ').match(LINE)
     if (!match) return null
     const [y, mo, d] = match[1] ? [+match[1], +match[2], +match[3]] : [+match[6], +match[5], +match[4]]
@@ -59,6 +73,8 @@
       entry.minutes -= entry.pause
       if (entry.minutes < 0) return null
     }
+    entry.exact = entry.minutes
+    entry.minutes = Math.ceil(entry.minutes / size) * size
     const type = plain.match(TYPE)
     entry.type = !type ? 'work' : type.groups.callout ? 'callout' : 'standby'
     let index = 0
@@ -71,7 +87,7 @@
     const skipped = []
     for (const line of text.split('\n')) {
       if (!line.trim() || /^\s*#/.test(line)) continue
-      const entry = parseLine(line)
+      const entry = parseLine(line, step(text))
       if (entry) entries.push(entry)
       else skipped.push(line.trim())
     }
@@ -106,30 +122,32 @@
     for (let index = lines.length - 1; index >= 0; index--) {
       const entry = parseLine(lines[index])
       if (!entry || !entry.open) continue
-      const elapsed = Math.floor(now.getTime() / 60000) - entry.start / 60000
+      let elapsed = Math.floor(now.getTime() / 60000) - entry.start / 60000
       if (elapsed < 0) return { error: 'future' }
-      if (elapsed < 1) return { error: 'short' }
+      // Stopped within the first minute: still one quarter hour. The line needs an end after its start.
+      const end = elapsed === 0 ? new Date(entry.start + 60000) : now
+      elapsed = Math.max(elapsed, 1)
       if (elapsed >= 1440) return { error: 'old' }
       if (elapsed <= entry.pause) return { error: 'pause' }
-      lines[index] = lines[index].replace(/(\d{1,2}:\d{2})\s*[-–]/, `$1-${stamp(now)[1]}`)
+      lines[index] = lines[index].replace(/(\d{1,2}:\d{2})\s*[-–]/, `$1-${stamp(end)[1]}`)
       // A clock change can make the two times say something else than the time that really passed.
       const closed = parseLine(lines[index])
-      if (!closed || closed.minutes !== elapsed - entry.pause) return { error: 'clock' }
+      if (!closed || closed.exact !== elapsed - entry.pause) return { error: 'clock' }
       return { text: lines.join('\n') }
     }
     return { error: 'none' }
   }
 
-  const hm = (minutes) => `${Math.floor(minutes / 60)}:${pad(minutes % 60)}`
+  const hours = (minutes) => `${String(+(minutes / 60).toFixed(2)).replace('.', ',')} h`
 
   function preview(text) {
     const [latest] = totals(parse(text).entries)
     if (!latest) return 'Time log'
     const [month, sum] = latest
-    return `Time log · ${month}: work ${hm(sum.work)}, standby ${hm(sum.standby)}, call-out ${hm(sum.callout)}`
+    return `Time log · ${month}: work ${hours(sum.work)}, standby ${hours(sum.standby)}, call-out ${hours(sum.callout)}`
   }
 
-  const api = { parse, totals, start, stop, hm, preview }
+  const api = { parse, totals, start, stop, hours, preview, step, setStep }
   if (typeof module !== 'undefined') module.exports = api
   else root.TimeLog = api
 })(this)

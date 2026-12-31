@@ -10,7 +10,6 @@ const description = () => document.querySelector('#what').value.trim()
 const LOCKED = 'This note is locked. Unlock it to add entries.'
 const STOP_ERRORS = {
   none: 'No entry is running.',
-  short: 'Less than a minute has passed, so there is nothing to record yet. Press Stop again later.',
   old: 'The running entry started more than a day ago. Set the end time in the text view.',
   future: 'The running entry starts in the future. Check its time in the text view.',
   pause: 'The break is longer than the time that has passed. Check the line in the text view.',
@@ -37,7 +36,17 @@ document.querySelector('#stop').addEventListener('click', () => {
   draw()
 })
 
+const round = document.querySelector('#round')
+round.addEventListener('change', () => {
+  if (note.locked) message = LOCKED
+  else note.save(TimeLog.setStep(note.text, Number(round.value)))
+  draw()
+})
+
 function draw() {
+  const size = String(TimeLog.step(note.text))
+  if (![...round.options].some((option) => option.value === size)) round.add(new Option(`${size} min`, size))
+  round.value = size
   main.replaceChildren()
   if (view === 'text') return main.append(rawEditor(note))
   const { entries, skipped } = TimeLog.parse(note.text)
@@ -50,8 +59,8 @@ function draw() {
   const totals = TimeLog.totals(entries)
   if (totals.length) {
     const table = el('table', {}, el('tr', {}, ...['Month', 'Work', 'Standby', 'Call-out'].map((head) => el('th', {}, head))),
-      ...totals.map(([month, sum]) => el('tr', {}, ...[month, TimeLog.hm(sum.work), TimeLog.hm(sum.standby), TimeLog.hm(sum.callout)].map((cell) => el('td', {}, cell)))))
-    const csv = () => ['month;work;standby;callout', ...totals.map(([month, sum]) => [month, TimeLog.hm(sum.work), TimeLog.hm(sum.standby), TimeLog.hm(sum.callout)].join(';'))].join('\n')
+      ...totals.map(([month, sum]) => el('tr', {}, ...[month, TimeLog.hours(sum.work), TimeLog.hours(sum.standby), TimeLog.hours(sum.callout)].map((cell) => el('td', {}, cell)))))
+    const csv = () => ['month;work;standby;callout', ...totals.map(([month, sum]) => [month, TimeLog.hours(sum.work), TimeLog.hours(sum.standby), TimeLog.hours(sum.callout)].join(';'))].join('\n')
     const copy = el('button', { onclick: () => copyText(csv(), copy) }, 'Copy totals')
     main.append(table, el('div', { class: 'row' }, copy))
   } else if (!open) main.append(el('p', { class: 'muted' }, 'Press Start, or write lines such as "2027-01-05 08:00-16:30 pause 30 Website".'))

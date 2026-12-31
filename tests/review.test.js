@@ -90,7 +90,7 @@ test('start keeps a description from being read as time or type', () => {
 })
 
 test('stop says why it cannot close an entry, also across clock changes', () => {
-  assert.deepStrictEqual(TimeLog.stop('2027-01-05 10:00- pause', new Date(2027, 0, 5, 10, 0, 40)), { error: 'short' })
+  assert.deepStrictEqual(TimeLog.stop('2027-01-05 10:00- pause', new Date(2027, 0, 5, 10, 0, 40)), { text: '2027-01-05 10:00-10:01 pause' })
   assert.deepStrictEqual(TimeLog.stop('2027-01-05 10:00- pause', new Date(2027, 0, 5, 10, 1)), { text: '2027-01-05 10:00-10:01 pause' })
   assert.deepStrictEqual(TimeLog.stop('2027-01-05 10:00- pause 30', new Date(2027, 0, 5, 10, 5)), { error: 'pause' })
   assert.deepStrictEqual(TimeLog.stop('2027-03-27 03:00- x', new Date(2027, 2, 28, 3, 30)), { error: 'clock' })

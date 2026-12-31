@@ -3,7 +3,7 @@
   "name": "Key Card",
   "content_type": "SN|Component",
   "area": "editor-editor",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "description": "Masked secrets with copy buttons and expiry warnings",
   "file_type": "txt",
   "interchangeable": true,
