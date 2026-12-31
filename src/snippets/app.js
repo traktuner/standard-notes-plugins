@@ -33,9 +33,9 @@ function draw() {
   const result = el('pre', {})
   const update = () => (result.textContent = Snippets.fill(snippet.body, values))
   for (const hole of Snippets.holes(snippet.body)) {
-    const input = el('input', { class: 'value', placeholder: hole.fallback, autocapitalize: 'off', spellcheck: 'false',
+    const input = el('input', { class: 'value', placeholder: hole.name, autocapitalize: 'off', spellcheck: 'false',
       oninput: (event) => { values[hole.name] = event.target.value; update() } })
-    input.value = values[hole.name] || ''
+    input.value = Object.hasOwn(values, hole.name) ? values[hole.name] : hole.fallback
     main.append(el('label', { class: 'row' }, el('span', { class: 'label' }, hole.name), input))
   }
   update()

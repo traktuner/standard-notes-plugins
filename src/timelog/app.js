@@ -7,9 +7,19 @@ document.querySelector('#text').addEventListener('click', () => { view = 'text';
 
 const type = () => document.querySelector('#type').value
 const description = () => document.querySelector('#what').value.trim()
+const LOCKED = 'This note is locked. Unlock it to add entries.'
+const STOP_ERRORS = {
+  none: 'No entry is running.',
+  short: 'Less than a minute has passed, so there is nothing to record yet. Press Stop again later.',
+  old: 'The running entry started more than a day ago. Set the end time in the text view.',
+  future: 'The running entry starts in the future. Check its time in the text view.',
+  pause: 'The break is longer than the time that has passed. Check the line in the text view.',
+  clock: 'The clock changed during this entry, so one line cannot hold it. Split it into two lines in the text view.',
+}
+
 document.querySelector('#start').addEventListener('click', () => {
-  if (note.locked) return
-  if (TimeLog.parse(note.text).entries.some((entry) => entry.open)) message = 'An entry is already running. Stop it first.'
+  if (note.locked) message = LOCKED
+  else if (TimeLog.parse(note.text).entries.some((entry) => entry.open)) message = 'An entry is already running. Stop it first.'
   else {
     note.save(TimeLog.start(note.text, new Date(), type(), description()))
     message = ''
@@ -17,11 +27,11 @@ document.querySelector('#start').addEventListener('click', () => {
   draw()
 })
 document.querySelector('#stop').addEventListener('click', () => {
-  if (note.locked) return
-  const next = TimeLog.stop(note.text, new Date())
-  if (next === null) message = 'Nothing to stop, or the running entry is older than a day. Fix it in the text view.'
+  const result = note.locked ? null : TimeLog.stop(note.text, new Date())
+  if (!result) message = LOCKED
+  else if (result.error) message = STOP_ERRORS[result.error]
   else {
-    note.save(next)
+    note.save(result.text)
     message = ''
   }
   draw()
@@ -33,7 +43,7 @@ function draw() {
   const { entries, skipped } = TimeLog.parse(note.text)
   if (message) main.append(el('p', { class: 'warn' }, `▲ ${message}`))
   const open = entries.find((entry) => entry.open)
-  if (open) main.append(el('p', {}, `● Running since ${new Date(open.start).toLocaleString()} ${open.text}`))
+  if (open) main.append(el('p', {}, `● Running since ${new Date(open.start).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })} ${open.text}`))
   const totals = TimeLog.totals(entries)
   if (totals.length) {
     const table = el('table', {}, el('tr', {}, ...['Month', 'Work', 'Standby', 'Call-out'].map((head) => el('th', {}, head))),
@@ -41,7 +51,7 @@ function draw() {
     const csv = () => ['month;work;standby;callout', ...totals.map(([month, sum]) => [month, TimeLog.hm(sum.work), TimeLog.hm(sum.standby), TimeLog.hm(sum.callout)].join(';'))].join('\n')
     const copy = el('button', { onclick: () => copyText(csv(), copy) }, 'Copy totals')
     main.append(table, el('div', { class: 'row' }, copy))
-  } else main.append(el('p', { class: 'muted' }, 'Press Start, or write lines such as "2027-01-05 08:00-16:30 pause 30 Website".'))
+  } else if (!open) main.append(el('p', { class: 'muted' }, 'Press Start, or write lines such as "2027-01-05 08:00-16:30 pause 30 Website".'))
   if (skipped.length) {
     main.append(el('details', {}, el('summary', { class: 'warn' }, `▲ ${skipped.length} lines not counted`), el('pre', {}, skipped.join('\n'))))
   }

@@ -1,41 +1,64 @@
 ;(function (root) {
   const LINE = /^\s*(?:(\d{4})-(\d{2})-(\d{2})|(\d{1,2})\.(\d{1,2})\.(\d{4}))\s+(.*)$/
-  const RANGE = /^(\d{1,2}):(\d{2})\s*[-–]\s*(?:(\d{1,2}):(\d{2}))?/
-  const HOURS = /^(\d+(?:[.,]\d+)?)\s*(?:h\b|std\b\.?|stunden?\b|hours?\b)/i
-  const PAUSE = /\b(?:pause|break)\s+(\d+)\b/i
-  const TYPES = { standby: /\b(bereitschaft|standby)\b/i, callout: /\b(einsatz|call-?out)\b/i }
+  const RANGE = /^(\d{1,2}):(\d{2})\s*[-–](?:\s*(\d{1,2}):(\d{2}))?(?=\s|$)/
+  const HOURS = /^(\d+(?:[.,]\d+)?)\s*(?:h|std\.?|stunden?|hours?)(?![\p{L}\p{N}])(?:\s*(\d{1,2})\s*(?:min|m)(?![\p{L}\p{N}]))?/iu
+  // "pause 30", "Pause: 30", "pause 30min", "pause 1h", "pause 0:30"
+  const PAUSE = /(?<![\p{L}])(?:pause|break)\s*[:=]?\s*(?:(\d{1,2}):(\d{2})|(\d+(?:[.,]\d+)?)\s*(h|std|min|m)?)(?![\p{L}\p{N}:.,])/iu
+  // Anything that still looks like a break after that is an error, so the line is listed and not counted.
+  const BAD_PAUSE = /(?<![\p{L}])(?:pause|break)\s*[:=]?\s*\d|\d\s*(?:h|min|m)?\s+(?:pause|break)(?![\p{L}])/iu
+  const TYPE = /(?<callout>(?<![\p{L}])(?:einsatz|einsätze|call-?out)(?![\p{L}]))|(?<standby>bereitschaft|stand-?by)/iu
+  // Written by Start before a description that would otherwise be read as a time or a type.
+  const MARK = '· '
   const pad = (n) => String(n).padStart(2, '0')
+
+  function pauseMinutes(match) {
+    if (!match) return 0
+    if (match[1]) return +match[1] * 60 + +match[2]
+    const amount = parseFloat(match[3].replace(',', '.'))
+    return Math.round(/^(h|std)$/i.test(match[4] || '') ? amount * 60 : amount)
+  }
 
   function parseLine(line) {
     const match = line.match(LINE)
     if (!match) return null
     const [y, mo, d] = match[1] ? [+match[1], +match[2], +match[3]] : [+match[6], +match[5], +match[4]]
     const date = new Date(y, mo - 1, d)
-    if (date.getMonth() !== mo - 1) return null
-    let rest = match[7]
+    if (date.getMonth() !== mo - 1 || date.getDate() !== d) return null
+    let rest = match[7].trim()
     const entry = { date: `${y}-${pad(mo)}-${pad(d)}`, month: `${y}-${pad(mo)}`, minutes: 0, open: false }
     const range = rest.match(RANGE)
     const hours = rest.match(HOURS)
-    const pause = rest.match(PAUSE)
     if (range) {
       const [all, h1, m1, h2, m2] = range
-      if (+h1 > 23 || +m1 > 59 || +h2 > 24 || +m2 > 59) return null
+      if (+h1 > 23 || +m1 > 59 || +h2 > 24 || +m2 > 59 || (+h2 === 24 && +m2 > 0)) return null
       const start = new Date(y, mo - 1, d, +h1, +m1)
       entry.start = start.getTime()
       if (h2 === undefined) entry.open = true
       else {
+        if (+h1 === +h2 && +m1 === +m2) return null
         let end = new Date(y, mo - 1, d, +h2, +m2)
         if (end <= start) end = new Date(y, mo - 1, d + 1, +h2, +m2)
-        entry.minutes = Math.round((end - start) / 60000) - (pause ? +pause[1] : 0)
-        if (entry.minutes < 0) return null
+        entry.minutes = Math.round((end - start) / 60000)
       }
-      rest = rest.slice(all.length)
+      rest = rest.slice(all.length).trim()
+      // A second time right after an open start is a typo such as "08:00-16.30".
+      if (entry.open && /^\d/.test(rest)) return null
     } else if (hours) {
-      entry.minutes = Math.round(parseFloat(hours[1].replace(',', '.')) * 60)
-      rest = rest.slice(hours[0].length)
+      entry.minutes = Math.round(parseFloat(hours[1].replace(',', '.')) * 60) + Number(hours[2] || 0)
+      rest = rest.slice(hours[0].length).trim()
     } else return null
-    rest = rest.replace(PAUSE, '')
-    entry.type = TYPES.standby.test(rest) ? 'standby' : TYPES.callout.test(rest) ? 'callout' : 'work'
+    const literal = rest.startsWith(MARK)
+    if (literal) rest = rest.slice(MARK.length)
+    const pause = rest.match(PAUSE)
+    if (pause) rest = rest.replace(PAUSE, '')
+    if (BAD_PAUSE.test(rest)) return null
+    entry.pause = pauseMinutes(pause)
+    if (!entry.open) {
+      entry.minutes -= entry.pause
+      if (entry.minutes < 0) return null
+    }
+    const type = literal ? null : rest.match(TYPE)
+    entry.type = !type ? 'work' : type.groups.callout ? 'callout' : 'standby'
     entry.text = rest.replace(/\s+/g, ' ').trim()
     return entry
   }
@@ -68,22 +91,29 @@
   function start(text, now, type, description) {
     const [date, time] = stamp(now)
     const word = { work: '', standby: 'Bereitschaft ', callout: 'Einsatz ' }[type]
-    const line = `${date} ${time}- ${word}${description}`.trimEnd()
+    const mark = type === 'work' && (/^\d/.test(description) || TYPE.test(description)) ? MARK : ''
+    const line = `${date} ${time}- ${word}${mark}${description}`.trimEnd()
     return text.trim() ? `${text.replace(/\s*$/, '')}\n${line}` : line
   }
 
-  // Closes the last open line. Returns null when there is none, or when it is older than one day.
+  // Closes the last open line. Returns { text }, or { error } with the reason why nothing was changed.
   function stop(text, now) {
     const lines = text.split('\n')
     for (let index = lines.length - 1; index >= 0; index--) {
       const entry = parseLine(lines[index])
       if (!entry || !entry.open) continue
-      const elapsed = now.getTime() - entry.start
-      if (elapsed < 60000 || elapsed >= 86400000) return null
+      const elapsed = Math.floor(now.getTime() / 60000) - entry.start / 60000
+      if (elapsed < 0) return { error: 'future' }
+      if (elapsed < 1) return { error: 'short' }
+      if (elapsed >= 1440) return { error: 'old' }
+      if (elapsed <= entry.pause) return { error: 'pause' }
       lines[index] = lines[index].replace(/(\d{1,2}:\d{2})\s*[-–]/, `$1-${stamp(now)[1]}`)
-      return lines.join('\n')
+      // A clock change can make the two times say something else than the time that really passed.
+      const closed = parseLine(lines[index])
+      if (!closed || closed.minutes !== elapsed - entry.pause) return { error: 'clock' }
+      return { text: lines.join('\n') }
     }
-    return null
+    return { error: 'none' }
   }
 
   const hm = (minutes) => `${Math.floor(minutes / 60)}:${pad(minutes % 60)}`

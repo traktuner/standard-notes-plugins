@@ -45,9 +45,9 @@ test('time log counts real time across a clock change', () => {
 test('start and stop only touch the running line', () => {
   const started = TimeLog.start('2027-01-04 2 h x', new Date(2027, 0, 5, 8, 0), 'work', 'Web')
   assert.strictEqual(started, '2027-01-04 2 h x\n2027-01-05 08:00- Web')
-  assert.strictEqual(TimeLog.stop(started, new Date(2027, 0, 5, 9, 15)), '2027-01-04 2 h x\n2027-01-05 08:00-09:15 Web')
-  assert.strictEqual(TimeLog.stop(started, new Date(2027, 0, 6, 9, 0)), null)
-  assert.strictEqual(TimeLog.stop('2027-01-04 2 h x', new Date()), null)
+  assert.deepStrictEqual(TimeLog.stop(started, new Date(2027, 0, 5, 9, 15)), { text: '2027-01-04 2 h x\n2027-01-05 08:00-09:15 Web' })
+  assert.deepStrictEqual(TimeLog.stop(started, new Date(2027, 0, 6, 9, 0)), { error: 'old' })
+  assert.deepStrictEqual(TimeLog.stop('2027-01-04 2 h x', new Date()), { error: 'none' })
 })
 
 test('key card keeps the label of an empty field', () => {

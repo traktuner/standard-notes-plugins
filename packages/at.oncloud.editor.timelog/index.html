@@ -1,7 +1,13 @@
 <!doctype html>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-A1NEd8tom+DXkw7WPa4HfyHr8n4dTZluTca16nJXvJk=' 'sha256-b2I0FSlQtSYDik/LqqMLT5CuhkXsvWZgHsweVkqq7Ig=' 'sha256-boEwV0MPvCanIbCJp+svZmPj+6CffcIfR0Cps2VxSzk=' 'sha256-D0PH9l64Df4msxFWA6cTZAS8B6Zuh3EhUXkxLlcw+jg='; style-src 'unsafe-inline' https: http://127.0.0.1:* http://localhost:*; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<!-- Bundles @standardnotes/component-relay (AGPL-3.0), see src/shared/component-relay.LICENSE -->
+<!--
+Copyright (C) 2026 traktuner. Licensed under the GNU AGPL, version 3 (see LICENSE).
+Contains @standardnotes/component-relay 2.2.2, Copyright (C) Standard Notes, GNU AGPL version 3.
+Source: https://github.com/traktuner/standard-notes-plugins and https://github.com/standardnotes/component-relay
+-->
 <title>Time Log</title>
 <style>
 :root { --bg: var(--sn-stylekit-background-color, #fff); --bg2: var(--sn-stylekit-secondary-background-color, #f4f5f7);
@@ -23,8 +29,10 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--bg2); bor
 .card { border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin-bottom: 12px; background: var(--bg2); }
 .row { display: flex; gap: 8px; align-items: center; margin: 6px 0; flex-wrap: wrap; }
 .label { min-width: 110px; color: var(--fg2); } .value { flex: 1; word-break: break-all; }
-.muted { color: var(--fg2); } .warn { color: var(--warn); } .danger { color: var(--danger); }
+.muted { color: var(--fg2); } .warn { color: color-mix(in srgb, var(--warn) 75%, var(--fg)); } .danger { color: var(--danger); }
 table { border-collapse: collapse; width: 100%; } td, th { text-align: left; padding: 4px 10px 4px 0; border-bottom: 1px solid var(--line); }
+/* iOS zooms into smaller inputs. */
+@media (pointer: coarse) { input, select, textarea { font-size: 16px; } }
 </style>
 <header><button id="log">Totals</button><button id="text">Text</button><select id="type"><option value="work">Work</option><option value="standby">Standby</option><option value="callout">Call-out</option></select><input id="what" placeholder="What?"><button id="start" class="primary">Start</button><button id="stop">Stop</button></header><main></main>
 <script>
@@ -47,6 +55,7 @@ function connectNote({ render, preview, protectPreview = false }) {
   const api = {
     text: '',
     locked: false,
+    staleLockedPreview: false,
     save(text) {
       if (!note || api.locked || text === api.text) return
       api.text = text
@@ -56,18 +65,30 @@ function connectNote({ render, preview, protectPreview = false }) {
   relay = new ComponentRelay({
     targetWindow: window,
     initialPermissions: [{ name: 'stream-context-item' }],
-    options: { acceptsThemes: true },
+    // Save at once. A delayed save is lost when the user leaves the note, and it can overwrite a synced change.
+    options: { acceptsThemes: true, coallesedSaving: false },
   })
   relay.streamContextItem((item) => {
     const sameNote = note && note.uuid === item.uuid
+    const wasLocked = api.locked
     note = item
     const appData = item.content.appData && item.content.appData['org.standardnotes.sn']
     api.locked = Boolean(appData && appData.locked)
     const text = item.content.text || ''
-    if (protectPreview && !api.locked && text && item.content.preview_plain !== preview(text)) write(item, text)
-    if (item.isMetadataUpdate || (sameNote && text === api.text)) return
+    const unsafe = protectPreview && text !== '' && item.content.preview_plain !== preview(text)
+    api.staleLockedPreview = unsafe && api.locked
+    if (unsafe && !api.locked) write(item, text)
+    const lockChanged = !sameNote || wasLocked !== api.locked
+    if (!lockChanged && (item.isMetadataUpdate || text === api.text)) return
     api.text = text
+    const active = document.activeElement
+    const cursor = sameNote && active && active.tagName === 'TEXTAREA' ? [active.selectionStart, active.selectionEnd] : null
     render(api, !sameNote)
+    const area = cursor && document.querySelector('textarea')
+    if (area) {
+      area.focus()
+      area.setSelectionRange(...cursor)
+    }
   })
   return api
 }
@@ -93,9 +114,10 @@ async function copyText(value, button) {
       ok = false
     }
   }
-  const label = button.textContent
-  button.textContent = ok ? 'Copied' : 'Select and copy by hand'
-  setTimeout(() => (button.textContent = label), 1800)
+  const label = (button.dataset.label ||= button.textContent)
+  button.textContent = ok ? 'Copied' : 'Copy failed'
+  clearTimeout(button.resetTimer)
+  button.resetTimer = setTimeout(() => (button.textContent = label), 1800)
   return ok
 }
 
@@ -121,42 +143,65 @@ function rawEditor(note) {
 <script>
 ;(function (root) {
   const LINE = /^\s*(?:(\d{4})-(\d{2})-(\d{2})|(\d{1,2})\.(\d{1,2})\.(\d{4}))\s+(.*)$/
-  const RANGE = /^(\d{1,2}):(\d{2})\s*[-–]\s*(?:(\d{1,2}):(\d{2}))?/
-  const HOURS = /^(\d+(?:[.,]\d+)?)\s*(?:h\b|std\b\.?|stunden?\b|hours?\b)/i
-  const PAUSE = /\b(?:pause|break)\s+(\d+)\b/i
-  const TYPES = { standby: /\b(bereitschaft|standby)\b/i, callout: /\b(einsatz|call-?out)\b/i }
+  const RANGE = /^(\d{1,2}):(\d{2})\s*[-–](?:\s*(\d{1,2}):(\d{2}))?(?=\s|$)/
+  const HOURS = /^(\d+(?:[.,]\d+)?)\s*(?:h|std\.?|stunden?|hours?)(?![\p{L}\p{N}])(?:\s*(\d{1,2})\s*(?:min|m)(?![\p{L}\p{N}]))?/iu
+  // "pause 30", "Pause: 30", "pause 30min", "pause 1h", "pause 0:30"
+  const PAUSE = /(?<![\p{L}])(?:pause|break)\s*[:=]?\s*(?:(\d{1,2}):(\d{2})|(\d+(?:[.,]\d+)?)\s*(h|std|min|m)?)(?![\p{L}\p{N}:.,])/iu
+  // Anything that still looks like a break after that is an error, so the line is listed and not counted.
+  const BAD_PAUSE = /(?<![\p{L}])(?:pause|break)\s*[:=]?\s*\d|\d\s*(?:h|min|m)?\s+(?:pause|break)(?![\p{L}])/iu
+  const TYPE = /(?<callout>(?<![\p{L}])(?:einsatz|einsätze|call-?out)(?![\p{L}]))|(?<standby>bereitschaft|stand-?by)/iu
+  // Written by Start before a description that would otherwise be read as a time or a type.
+  const MARK = '· '
   const pad = (n) => String(n).padStart(2, '0')
+
+  function pauseMinutes(match) {
+    if (!match) return 0
+    if (match[1]) return +match[1] * 60 + +match[2]
+    const amount = parseFloat(match[3].replace(',', '.'))
+    return Math.round(/^(h|std)$/i.test(match[4] || '') ? amount * 60 : amount)
+  }
 
   function parseLine(line) {
     const match = line.match(LINE)
     if (!match) return null
     const [y, mo, d] = match[1] ? [+match[1], +match[2], +match[3]] : [+match[6], +match[5], +match[4]]
     const date = new Date(y, mo - 1, d)
-    if (date.getMonth() !== mo - 1) return null
-    let rest = match[7]
+    if (date.getMonth() !== mo - 1 || date.getDate() !== d) return null
+    let rest = match[7].trim()
     const entry = { date: `${y}-${pad(mo)}-${pad(d)}`, month: `${y}-${pad(mo)}`, minutes: 0, open: false }
     const range = rest.match(RANGE)
     const hours = rest.match(HOURS)
-    const pause = rest.match(PAUSE)
     if (range) {
       const [all, h1, m1, h2, m2] = range
-      if (+h1 > 23 || +m1 > 59 || +h2 > 24 || +m2 > 59) return null
+      if (+h1 > 23 || +m1 > 59 || +h2 > 24 || +m2 > 59 || (+h2 === 24 && +m2 > 0)) return null
       const start = new Date(y, mo - 1, d, +h1, +m1)
       entry.start = start.getTime()
       if (h2 === undefined) entry.open = true
       else {
+        if (+h1 === +h2 && +m1 === +m2) return null
         let end = new Date(y, mo - 1, d, +h2, +m2)
         if (end <= start) end = new Date(y, mo - 1, d + 1, +h2, +m2)
-        entry.minutes = Math.round((end - start) / 60000) - (pause ? +pause[1] : 0)
-        if (entry.minutes < 0) return null
+        entry.minutes = Math.round((end - start) / 60000)
       }
-      rest = rest.slice(all.length)
+      rest = rest.slice(all.length).trim()
+      // A second time right after an open start is a typo such as "08:00-16.30".
+      if (entry.open && /^\d/.test(rest)) return null
     } else if (hours) {
-      entry.minutes = Math.round(parseFloat(hours[1].replace(',', '.')) * 60)
-      rest = rest.slice(hours[0].length)
+      entry.minutes = Math.round(parseFloat(hours[1].replace(',', '.')) * 60) + Number(hours[2] || 0)
+      rest = rest.slice(hours[0].length).trim()
     } else return null
-    rest = rest.replace(PAUSE, '')
-    entry.type = TYPES.standby.test(rest) ? 'standby' : TYPES.callout.test(rest) ? 'callout' : 'work'
+    const literal = rest.startsWith(MARK)
+    if (literal) rest = rest.slice(MARK.length)
+    const pause = rest.match(PAUSE)
+    if (pause) rest = rest.replace(PAUSE, '')
+    if (BAD_PAUSE.test(rest)) return null
+    entry.pause = pauseMinutes(pause)
+    if (!entry.open) {
+      entry.minutes -= entry.pause
+      if (entry.minutes < 0) return null
+    }
+    const type = literal ? null : rest.match(TYPE)
+    entry.type = !type ? 'work' : type.groups.callout ? 'callout' : 'standby'
     entry.text = rest.replace(/\s+/g, ' ').trim()
     return entry
   }
@@ -189,22 +234,29 @@ function rawEditor(note) {
   function start(text, now, type, description) {
     const [date, time] = stamp(now)
     const word = { work: '', standby: 'Bereitschaft ', callout: 'Einsatz ' }[type]
-    const line = `${date} ${time}- ${word}${description}`.trimEnd()
+    const mark = type === 'work' && (/^\d/.test(description) || TYPE.test(description)) ? MARK : ''
+    const line = `${date} ${time}- ${word}${mark}${description}`.trimEnd()
     return text.trim() ? `${text.replace(/\s*$/, '')}\n${line}` : line
   }
 
-  // Closes the last open line. Returns null when there is none, or when it is older than one day.
+  // Closes the last open line. Returns { text }, or { error } with the reason why nothing was changed.
   function stop(text, now) {
     const lines = text.split('\n')
     for (let index = lines.length - 1; index >= 0; index--) {
       const entry = parseLine(lines[index])
       if (!entry || !entry.open) continue
-      const elapsed = now.getTime() - entry.start
-      if (elapsed < 60000 || elapsed >= 86400000) return null
+      const elapsed = Math.floor(now.getTime() / 60000) - entry.start / 60000
+      if (elapsed < 0) return { error: 'future' }
+      if (elapsed < 1) return { error: 'short' }
+      if (elapsed >= 1440) return { error: 'old' }
+      if (elapsed <= entry.pause) return { error: 'pause' }
       lines[index] = lines[index].replace(/(\d{1,2}:\d{2})\s*[-–]/, `$1-${stamp(now)[1]}`)
-      return lines.join('\n')
+      // A clock change can make the two times say something else than the time that really passed.
+      const closed = parseLine(lines[index])
+      if (!closed || closed.minutes !== elapsed - entry.pause) return { error: 'clock' }
+      return { text: lines.join('\n') }
     }
-    return null
+    return { error: 'none' }
   }
 
   const hm = (minutes) => `${Math.floor(minutes / 60)}:${pad(minutes % 60)}`
@@ -232,9 +284,19 @@ document.querySelector('#text').addEventListener('click', () => { view = 'text';
 
 const type = () => document.querySelector('#type').value
 const description = () => document.querySelector('#what').value.trim()
+const LOCKED = 'This note is locked. Unlock it to add entries.'
+const STOP_ERRORS = {
+  none: 'No entry is running.',
+  short: 'Less than a minute has passed, so there is nothing to record yet. Press Stop again later.',
+  old: 'The running entry started more than a day ago. Set the end time in the text view.',
+  future: 'The running entry starts in the future. Check its time in the text view.',
+  pause: 'The break is longer than the time that has passed. Check the line in the text view.',
+  clock: 'The clock changed during this entry, so one line cannot hold it. Split it into two lines in the text view.',
+}
+
 document.querySelector('#start').addEventListener('click', () => {
-  if (note.locked) return
-  if (TimeLog.parse(note.text).entries.some((entry) => entry.open)) message = 'An entry is already running. Stop it first.'
+  if (note.locked) message = LOCKED
+  else if (TimeLog.parse(note.text).entries.some((entry) => entry.open)) message = 'An entry is already running. Stop it first.'
   else {
     note.save(TimeLog.start(note.text, new Date(), type(), description()))
     message = ''
@@ -242,11 +304,11 @@ document.querySelector('#start').addEventListener('click', () => {
   draw()
 })
 document.querySelector('#stop').addEventListener('click', () => {
-  if (note.locked) return
-  const next = TimeLog.stop(note.text, new Date())
-  if (next === null) message = 'Nothing to stop, or the running entry is older than a day. Fix it in the text view.'
+  const result = note.locked ? null : TimeLog.stop(note.text, new Date())
+  if (!result) message = LOCKED
+  else if (result.error) message = STOP_ERRORS[result.error]
   else {
-    note.save(next)
+    note.save(result.text)
     message = ''
   }
   draw()
@@ -258,7 +320,7 @@ function draw() {
   const { entries, skipped } = TimeLog.parse(note.text)
   if (message) main.append(el('p', { class: 'warn' }, `▲ ${message}`))
   const open = entries.find((entry) => entry.open)
-  if (open) main.append(el('p', {}, `● Running since ${new Date(open.start).toLocaleString()} ${open.text}`))
+  if (open) main.append(el('p', {}, `● Running since ${new Date(open.start).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })} ${open.text}`))
   const totals = TimeLog.totals(entries)
   if (totals.length) {
     const table = el('table', {}, el('tr', {}, ...['Month', 'Work', 'Standby', 'Call-out'].map((head) => el('th', {}, head))),
@@ -266,7 +328,7 @@ function draw() {
     const csv = () => ['month;work;standby;callout', ...totals.map(([month, sum]) => [month, TimeLog.hm(sum.work), TimeLog.hm(sum.standby), TimeLog.hm(sum.callout)].join(';'))].join('\n')
     const copy = el('button', { onclick: () => copyText(csv(), copy) }, 'Copy totals')
     main.append(table, el('div', { class: 'row' }, copy))
-  } else main.append(el('p', { class: 'muted' }, 'Press Start, or write lines such as "2027-01-05 08:00-16:30 pause 30 Website".'))
+  } else if (!open) main.append(el('p', { class: 'muted' }, 'Press Start, or write lines such as "2027-01-05 08:00-16:30 pause 30 Website".'))
   if (skipped.length) {
     main.append(el('details', {}, el('summary', { class: 'warn' }, `▲ ${skipped.length} lines not counted`), el('pre', {}, skipped.join('\n'))))
   }

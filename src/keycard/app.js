@@ -20,11 +20,11 @@ function fieldRow(field) {
   const value = el('span', { class: 'value' })
   const show = () => (value.textContent = shown ? field.value : '••••••••••')
   show()
-  const copy = el('button', { onclick: () => copyText(field.value, copy).then((ok) => { if (!ok) { shown = true; show() } }) }, 'Copy')
+  const copy = el('button', { onclick: () => copyText(field.value, copy) }, 'Copy')
   const reveal = field.secret
     ? el('button', { onclick: () => { shown = !shown; show(); reveal.textContent = shown ? 'Hide' : 'Show' } }, 'Show')
     : null
-  let expiry = null
+  let expiry = field.badDate ? el('strong', { class: 'warn' }, '▲ date not understood') : null
   if (field.daysLeft !== undefined) {
     const left = field.daysLeft
     expiry = el('strong', { class: left < 0 ? 'danger' : left <= 30 ? 'warn' : 'muted' },
@@ -36,6 +36,9 @@ function fieldRow(field) {
 function draw() {
   main.replaceChildren()
   if (view === 'text') return main.append(rawEditor(note))
+  if (note.staleLockedPreview) {
+    main.append(el('p', { class: 'warn' }, '▲ This note is locked, so its preview in the note list may still show secrets. Unlock it once to replace the preview.'))
+  }
   const entries = KeyCard.parse(note.text)
   if (!entries.length) main.append(el('p', { class: 'muted' }, 'Add an entry, or write lines such as "Secret: value" in the text view.'))
   for (const entry of entries) {

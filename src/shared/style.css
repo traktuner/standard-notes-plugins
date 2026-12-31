@@ -17,5 +17,7 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--bg2); bor
 .card { border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin-bottom: 12px; background: var(--bg2); }
 .row { display: flex; gap: 8px; align-items: center; margin: 6px 0; flex-wrap: wrap; }
 .label { min-width: 110px; color: var(--fg2); } .value { flex: 1; word-break: break-all; }
-.muted { color: var(--fg2); } .warn { color: var(--warn); } .danger { color: var(--danger); }
+.muted { color: var(--fg2); } .warn { color: color-mix(in srgb, var(--warn) 75%, var(--fg)); } .danger { color: var(--danger); }
 table { border-collapse: collapse; width: 100%; } td, th { text-align: left; padding: 4px 10px 4px 0; border-bottom: 1px solid var(--line); }
+/* iOS zooms into smaller inputs. */
+@media (pointer: coarse) { input, select, textarea { font-size: 16px; } }

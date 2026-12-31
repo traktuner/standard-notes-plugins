@@ -3,7 +3,7 @@
   "name": "Time Log",
   "content_type": "SN|Component",
   "area": "editor-editor",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Work, standby and call-out hours with monthly totals",
   "file_type": "txt",
   "interchangeable": true,

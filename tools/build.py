@@ -1,11 +1,19 @@
 """Build the editor packages and the install page. Run from the repository root: python3 tools/build.py"""
 import base64
+import hashlib
 import json
 import pathlib
 import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PAGES = "https://traktuner.github.io/standard-notes-plugins"
+# Raise this with every change to an editor: the desktop app downloads a new package only for a higher version.
+EDITOR_VERSION = "1.1.0"
+NOTICE = (
+    "<!--\nCopyright (C) 2026 traktuner. Licensed under the GNU AGPL, version 3 (see LICENSE).\n"
+    "Contains @standardnotes/component-relay 2.2.2, Copyright (C) Standard Notes, GNU AGPL version 3.\n"
+    "Source: https://github.com/traktuner/standard-notes-plugins and https://github.com/standardnotes/component-relay\n-->\n"
+)
 EDITORS = [  # folder in src/, name, description
     ("keycard", "Key Card", "Masked secrets with copy buttons and expiry warnings"),
     ("snippets", "Snippet Builder", "Commands and prompts with gaps to fill in"),
@@ -20,14 +28,24 @@ def read(path):
 def script(path):
     source = read(path)
     assert "</script" not in source.lower(), path
-    return f"<script>\n{source}\n</script>\n"
+    return f"\n{source}\n"
 
 
-def archive(folder, identifier, name, content_type, area, main, description):
-    package = {"name": identifier, "version": "1.0.0", "description": description, "main": main,
+def policy(scripts):
+    """Only these exact scripts run, and they cannot send anything. Theme styles come from the app."""
+    hashes = " ".join(f"'sha256-{base64.b64encode(hashlib.sha256(body.encode()).digest()).decode()}'" for body in scripts)
+    return (
+        f"default-src 'none'; script-src {hashes}; style-src 'unsafe-inline' https: http://127.0.0.1:* http://localhost:*; "
+        "img-src data:; font-src data:; base-uri 'none'; form-action 'none'"
+    )
+
+
+def archive(folder, identifier, name, content_type, area, main, description, version, extra=()):
+    package = {"name": identifier, "version": version, "description": description, "main": main,
                "sn": {"name": name, "content_type": content_type, "area": area, "main": main}}
+    members = [("package.json", json.dumps(package, indent=2)), (main, (folder / main).read_text()), *extra]
     with zipfile.ZipFile(folder / "theme.zip" if content_type == "SN|Theme" else folder / "plugin.zip", "w") as zipped:
-        for member, data in (("package.json", json.dumps(package, indent=2)), (main, (folder / main).read_text())):
+        for member, data in members:
             info = zipfile.ZipInfo(member, date_time=(1980, 1, 1, 0, 0, 0))
             info.compress_type = zipfile.ZIP_DEFLATED
             zipped.writestr(info, data)
@@ -38,23 +56,28 @@ def build_editors():
         identifier = f"at.oncloud.editor.{slug}"
         folder = ROOT / "packages" / identifier
         folder.mkdir(parents=True, exist_ok=True)
+        scripts = [script(path) for path in ("src/shared/component-relay.js", "src/shared/bridge.js",
+                                             f"src/{slug}/core.js", f"src/{slug}/app.js")]
         page = (
-            '<!doctype html>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n'
-            "<!-- Bundles @standardnotes/component-relay (AGPL-3.0), see src/shared/component-relay.LICENSE -->\n"
-            f"<title>{name}</title>\n<style>\n{read('src/shared/style.css')}</style>\n{read(f'src/{slug}/body.html')}"
-            + script("src/shared/component-relay.js") + script("src/shared/bridge.js")
-            + script(f"src/{slug}/core.js") + script(f"src/{slug}/app.js")
+            '<!doctype html>\n<meta charset="utf-8">\n'
+            f'<meta http-equiv="Content-Security-Policy" content="{policy(scripts)}">\n'
+            '<meta name="referrer" content="strict-origin-when-cross-origin">\n'
+            '<meta name="viewport" content="width=device-width,initial-scale=1">\n'
+            + NOTICE
+            + f"<title>{name}</title>\n<style>\n{read('src/shared/style.css')}</style>\n{read(f'src/{slug}/body.html')}"
+            + "".join(f"<script>{body}</script>\n" for body in scripts)
         )
         (folder / "index.html").write_text(page)
         descriptor = {
             "identifier": identifier, "name": name, "content_type": "SN|Component", "area": "editor-editor",
-            "version": "1.0.0", "description": description, "file_type": "txt", "interchangeable": True,
+            "version": EDITOR_VERSION, "description": description, "file_type": "txt", "interchangeable": True,
             "url": f"{PAGES}/packages/{identifier}/index.html",
             "download_url": f"{PAGES}/packages/{identifier}/plugin.zip",
             "latest_url": f"{PAGES}/packages/{identifier}/ext.json",
         }
         (folder / "ext.json").write_text(json.dumps(descriptor, indent=2))
-        archive(folder, identifier, name, "SN|Component", "editor-editor", "index.html", description)
+        archive(folder, identifier, name, "SN|Component", "editor-editor", "index.html", description, EDITOR_VERSION,
+                extra=[("LICENSE", read("LICENSE"))])
 
 
 def install_link(descriptor):

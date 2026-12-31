@@ -13,6 +13,7 @@ function connectNote({ render, preview, protectPreview = false }) {
   const api = {
     text: '',
     locked: false,
+    staleLockedPreview: false,
     save(text) {
       if (!note || api.locked || text === api.text) return
       api.text = text
@@ -22,18 +23,30 @@ function connectNote({ render, preview, protectPreview = false }) {
   relay = new ComponentRelay({
     targetWindow: window,
     initialPermissions: [{ name: 'stream-context-item' }],
-    options: { acceptsThemes: true },
+    // Save at once. A delayed save is lost when the user leaves the note, and it can overwrite a synced change.
+    options: { acceptsThemes: true, coallesedSaving: false },
   })
   relay.streamContextItem((item) => {
     const sameNote = note && note.uuid === item.uuid
+    const wasLocked = api.locked
     note = item
     const appData = item.content.appData && item.content.appData['org.standardnotes.sn']
     api.locked = Boolean(appData && appData.locked)
     const text = item.content.text || ''
-    if (protectPreview && !api.locked && text && item.content.preview_plain !== preview(text)) write(item, text)
-    if (item.isMetadataUpdate || (sameNote && text === api.text)) return
+    const unsafe = protectPreview && text !== '' && item.content.preview_plain !== preview(text)
+    api.staleLockedPreview = unsafe && api.locked
+    if (unsafe && !api.locked) write(item, text)
+    const lockChanged = !sameNote || wasLocked !== api.locked
+    if (!lockChanged && (item.isMetadataUpdate || text === api.text)) return
     api.text = text
+    const active = document.activeElement
+    const cursor = sameNote && active && active.tagName === 'TEXTAREA' ? [active.selectionStart, active.selectionEnd] : null
     render(api, !sameNote)
+    const area = cursor && document.querySelector('textarea')
+    if (area) {
+      area.focus()
+      area.setSelectionRange(...cursor)
+    }
   })
   return api
 }
@@ -59,9 +72,10 @@ async function copyText(value, button) {
       ok = false
     }
   }
-  const label = button.textContent
-  button.textContent = ok ? 'Copied' : 'Select and copy by hand'
-  setTimeout(() => (button.textContent = label), 1800)
+  const label = (button.dataset.label ||= button.textContent)
+  button.textContent = ok ? 'Copied' : 'Copy failed'
+  clearTimeout(button.resetTimer)
+  button.resetTimer = setTimeout(() => (button.textContent = label), 1800)
   return ok
 }
 
