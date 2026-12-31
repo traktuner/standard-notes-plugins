@@ -1,15 +1,17 @@
 ;(function (root) {
   const LINE = /^\s*(?:(\d{4})-(\d{2})-(\d{2})|(\d{1,2})\.(\d{1,2})\.(\d{4}))\s+(.*)$/
-  const RANGE = /^(\d{1,2}):(\d{2})\s*[-–](?:\s*(\d{1,2}):(\d{2}))?(?=\s|$)/
-  const HOURS = /^(\d+(?:[.,]\d+)?)\s*(?:h|std\.?|stunden?|hours?)(?![\p{L}\p{N}])(?:\s*(\d{1,2})\s*(?:min|m)(?![\p{L}\p{N}]))?/iu
+  const RANGE = /^(\d{1,2}):(\d{2})\s*(?:[-–]|bis(?![\p{L}]))(?:\s*(\d{1,2}):(\d{2}))?(?=\s|$)/u
+  const HOURS = /^(\d+(?:[.,]\d+)?)\s*(?:h|std\.?|stunden?|hours?)(?![\p{L}\p{N}])(?:\s*(\d{1,2})\s*(?:minuten?|minutes?|mins?|m)(?![\p{L}\p{N}]))?/iu
   // Accepted breaks: "pause 30", "Pause: 30 min", "pause 1 Std.", "pause 0,5 Stunden", "pause 0:30"
   const UNIT = '(h|std|stunden?|hours?|min|mins|minuten?|minutes?|m)\\.?'
-  const PAUSE = new RegExp(`(?<![^\\s,;(])(?:pause|break) ?[:=]? ?(?:(\\d{1,2}):(\\d{2})|(\\d+(?:[.,]\\d+)?)(?: ?${UNIT})?)(?![\\p{L}\\p{N}]|[:.,]\\d| ?[-–+] ?\\d)`, 'iu')
+  const PAUSE = new RegExp(`(?<![^\\s,;(])(?:pause|break) ?[:=]? ?(?:(\\d{1,2}):(\\d{2})|(\\d+(?:[.,]\\d+)?)(?: ?${UNIT}(?: (\\d{1,2})(?: ?(?:min|m))?(?=$|[,;]))?)?)(?![\\p{L}\\p{N}]|[:.,]\\d| ?[-–+] ?\\d)`, 'iu')
   // Another time or duration in the rest of a line means that the line is not understood.
-  const MORE = /\d{1,2}:\d{2}|[-–] ?\d{1,2}[.:]\d{2}|\d ?(?:h|std|stunden?|hours?|min|minuten?|minutes?)(?![\p{L}\p{N}])|^[\d+&]/iu
+  const MORE = /\d{1,2}:\d{2}|[-–] ?\d{1,2}[.:]\d{2}|\d ?(?:h|std|stunden?|hours?|min|minuten?|minutes?)(?![\p{L}\p{N}])|\d ?(?:[-–]|bis) ?\d{1,2}(?:[.:]\d{2})? ?uhr|^[+&-]|^\d+(?:[.,]\d+)?$/iu
+  // A break written without the word "Pause".
+  const HIDDEN_BREAK = /(?:mittag|minus|abzgl|abzüglich)[^"]*(?:\d|½)|½/iu
   const BREAK_WORD = /pause|break/i
-  const AMOUNT = /\d|stunde|minute|viertel|halb/i
-  const TYPE = /(?<callout>(?<![\p{L}])(?:einsatz|einsätze|call[- ]?out)(?![\p{L}]))|(?<standby>bereitschaft|stand[- ]?by)/iu
+  const AMOUNT = /\d|½|stunde|minute|viertel|halb/i
+  const TYPE = /(?<callout>(?<![\p{L}])(?:\p{L}*(?:einsatz|einsätze)|call[- ]?out)(?![\p{L}]))|(?<standby>bereitschaft|stand[- ]?by)/iu
   // Text in quotes is a description only. Start uses it when a description could be read as something else.
   const QUOTED = /"[^"]*"/g
   const pad = (n) => String(n).padStart(2, '0')
@@ -31,8 +33,9 @@
   function pauseMinutes(match) {
     if (!match) return 0
     if (match[1] !== undefined) return +match[1] * 60 + +match[2]
+    const hourUnit = /^(h|std|stunde|hour)/i.test(match[4] || '')
     const amount = parseFloat(match[3].replace(',', '.'))
-    return Math.round(/^(h|std|stunde|hour)/i.test(match[4] || '') ? amount * 60 : amount)
+    return Math.round(hourUnit ? amount * 60 + Number(match[5] || 0) : amount)
   }
 
   function parseLine(line, size = STEP) {
@@ -66,7 +69,10 @@
     const quoted = rest.match(QUOTED) || []
     let plain = rest.replace(QUOTED, '""')
     const pause = plain.match(PAUSE)
+    // Without a unit the number means minutes, so "pause 1" or "pause 0,5" is not clear enough.
+    if (pause && pause[3] !== undefined && !pause[4] && !(/^\d+$/.test(pause[3]) && +pause[3] >= 5)) return null
     if (pause) plain = plain.replace(PAUSE, '').trim()
+    if (HIDDEN_BREAK.test(plain.replace(QUOTED, ''))) return null
     if (MORE.test(plain) || (BREAK_WORD.test(plain) && AMOUNT.test(plain.replace(QUOTED, '')))) return null
     entry.pause = pauseMinutes(pause)
     if (!entry.open) {
@@ -111,7 +117,7 @@
     const [date, time] = stamp(now)
     const word = { work: '', standby: 'Bereitschaft ', callout: 'Einsatz ' }[type]
     const clean = description.replace(/"/g, "'")
-    const unclear = BREAK_WORD.test(clean) || MORE.test(clean) || TYPE.test(clean)
+    const unclear = BREAK_WORD.test(clean) || MORE.test(clean) || HIDDEN_BREAK.test(clean) || TYPE.test(clean)
     const line = `${date} ${time}- ${word}${unclear ? `"${clean}"` : clean}`.trimEnd()
     return text.trim() ? `${text.replace(/\s*$/, '')}\n${line}` : line
   }

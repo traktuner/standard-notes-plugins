@@ -3,19 +3,18 @@
   const USER = /^(user|username|benutzer|benutzername)$/i
   const EXPIRY = /(^|\s)(expires|expiry|expiration|ablauf|ablaufdatum|gültig bis|gueltig bis|valid until)$/i
   const NAME = /^(name|service|dienst|titel|title)$/i
-  const SECRET_WORD = /pass|pw|pin|token|secret|key|code|kennwort|puk|cvv|tan|seed/i
-  // Labels that may be shown even without a value.
-  const KNOWN = /^(name|service|dienst|titel|title|user|username|benutzer|benutzername|password|passwort|kennwort|pass|pw|pin|puk|cvv|cvc|tan|otp|token|key|api key|secret|seed|url|website|login|notes?|notiz|expires|expiry|ablauf|ablaufdatum|gültig bis|valid until)$/i
+  // Words that announce a secret inside an entry name.
+  const SECRET_WORD = /(?<![\p{L}])(pw|pwd|passwort|password|kennwort|pin|token|secret)(?![\p{L}])/iu
+  // "label:value" without a space is only a labelled line when the label says so, else it may be a password.
+  const TIGHT = /pass|pw|pin|token|secret|key|kennwort|puk|cvv|cvc|tan|otp|seed|user|name|url/i
   const looksSecret = (value) => /^\S{12,}$/.test(value) && /\d/.test(value) && /[A-Za-z]/.test(value) && !value.includes('@')
-  const plainUrl = (value) =>
-    /^https?:\/\/[^\s?#@=]+$/i.test(value) && !SECRET_WORD.test(value) && !value.split('/').some((part, index) => index > 2 && looksSecret(part))
+  const plainUrl = (value) => /^https?:\/\/[^\s?#@=]+$/i.test(value) && !value.split('/').some((part, index) => index > 2 && looksSecret(part))
   // An entry name goes into the note list, so anything that could be a secret is masked instead.
   const safeName = (value) =>
     value.length <= 40 && !/[:=\/,;@|]/.test(value) && !SECRET_WORD.test(value) &&
     !value.split(/\s+/).some((word) => looksSecret(word) || (word.length >= 6 && /\d/.test(word) && /\p{L}/u.test(word)))
-  const safeUser = (value) => /^[^\s:\/,;=|]+$/.test(value) && !looksSecret(value)
-  // A label is shown in clear text, so one that could be part of a password is treated as part of the value.
-  const safeLabel = (label, value) => !looksSecret(label) && !/\d{2}|\d\p{L}/u.test(label) && (value !== '' || KNOWN.test(label))
+  const safeUser = (value) =>
+    /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(value) || (/^[^\s:\/,;=|@]+$/.test(value) && !looksSecret(value))
 
   // Returns { date } for a complete, existing date, { invalid: true } for one that does not exist, else null.
   function parseDate(value) {
@@ -46,12 +45,16 @@
     const cut = clean.search(/[:=]/)
     if (!spoken && cut < 1) return bare
     const label = spoken ? spoken[1] : clean.slice(0, cut).trim()
-    let value = spoken ? spoken[2] : clean.slice(cut + 1).trim()
-    if (bold && value.startsWith('**')) value = value.slice(2).trim()
-    if (!safeLabel(label, value)) return bare
+    const value = spoken ? spoken[2] : clean.slice(cut + 1).trim()
+    const spaced = spoken || value === '' || /\s/.test(clean[cut + 1])
+    // "PIN 1234: front door" has the number on the label side.
+    if (/(?<![\p{L}])(pin|tan|code) *\d{3,}/iu.test(label)) return bare
+    if (looksSecret(label) || (!spaced && !TIGHT.test(label))) return bare
+    // A lone word with digits and a colon, such as "hunter2:", is a value.
+    if (value === '' && /\d/.test(label)) return bare
     const field = { label, value, secret: value !== '' }
     if (value === '') return field
-    if (EXPIRY.test(label) && !SECRET_WORD.test(label)) {
+    if (EXPIRY.test(label)) {
       const parsed = parseDate(value)
       if (parsed && parsed.date) return { ...field, secret: false, daysLeft: daysLeft(parsed.date, today) }
       return { ...field, secret: !parsed, badDate: true }

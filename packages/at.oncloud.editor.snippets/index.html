@@ -1,6 +1,6 @@
 <!doctype html>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-A1NEd8tom+DXkw7WPa4HfyHr8n4dTZluTca16nJXvJk=' 'sha256-sA5BjefADg2zuMWrBxArdfx3enI49vFP4ENDyY0T2xM=' 'sha256-ryjlPvlNDg7BJaKtaTzYjtG9AWEYWceONkD3uNnPri8=' 'sha256-7uYZ8aFlhLxi+vVpwnvepfgjkZglPSwZ+M1/Vo0qDuE='; style-src 'unsafe-inline' https: http://127.0.0.1:* http://localhost:*; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-A1NEd8tom+DXkw7WPa4HfyHr8n4dTZluTca16nJXvJk=' 'sha256-3BrYTd6mPulwR92VkF298fjBxs6T4LK1F01SCe30Jjs=' 'sha256-ryjlPvlNDg7BJaKtaTzYjtG9AWEYWceONkD3uNnPri8=' 'sha256-7uYZ8aFlhLxi+vVpwnvepfgjkZglPSwZ+M1/Vo0qDuE='; style-src 'unsafe-inline' https: http://127.0.0.1:* http://localhost:*; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <!--
@@ -73,6 +73,7 @@ function connectNote({ render, preview, protectPreview = false }) {
   relay.streamContextItem((item) => {
     const sameNote = note && note.uuid === item.uuid
     const wasLocked = api.locked
+    const wasStale = api.stalePreview
     note = item
     const appData = item.content.appData && item.content.appData['org.standardnotes.sn']
     api.locked = Boolean(appData && appData.locked)
@@ -86,7 +87,7 @@ function connectNote({ render, preview, protectPreview = false }) {
     const readOnly = item.updated_at !== undefined && new Date(item.updated_at).getTime() === 0
     api.stalePreview = unsafe && (api.locked || readOnly)
     if (unsafe && !api.stalePreview) write(item, text)
-    const lockChanged = !sameNote || wasLocked !== api.locked
+    const lockChanged = !sameNote || wasLocked !== api.locked || wasStale !== api.stalePreview
     if (!lockChanged && (item.isMetadataUpdate || text === api.text)) return
     api.text = text
     const active = document.activeElement

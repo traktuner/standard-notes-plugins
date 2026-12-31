@@ -31,6 +31,7 @@ function connectNote({ render, preview, protectPreview = false }) {
   relay.streamContextItem((item) => {
     const sameNote = note && note.uuid === item.uuid
     const wasLocked = api.locked
+    const wasStale = api.stalePreview
     note = item
     const appData = item.content.appData && item.content.appData['org.standardnotes.sn']
     api.locked = Boolean(appData && appData.locked)
@@ -44,7 +45,7 @@ function connectNote({ render, preview, protectPreview = false }) {
     const readOnly = item.updated_at !== undefined && new Date(item.updated_at).getTime() === 0
     api.stalePreview = unsafe && (api.locked || readOnly)
     if (unsafe && !api.stalePreview) write(item, text)
-    const lockChanged = !sameNote || wasLocked !== api.locked
+    const lockChanged = !sameNote || wasLocked !== api.locked || wasStale !== api.stalePreview
     if (!lockChanged && (item.isMetadataUpdate || text === api.text)) return
     api.text = text
     const active = document.activeElement

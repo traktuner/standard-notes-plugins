@@ -24,7 +24,7 @@ The editor code itself sends nothing; GitHub sees that the page was loaded.
 
 - **Key Card:** write `Label: value`. Every value is masked and has a copy button, except user name, plain web
   address and expiry date. Name an entry with `Name: ...`; the name appears in the note list, so a name that
-  looks like a secret is masked. Notes that were never synced keep their old list preview until your next change. `Expires: 2027-03-01` (or `1.3.2027`, `03/2027`) shows a warning.
+  looks like a secret is masked. Notes that were never synced keep their old list preview until the first sync or your next change. `Expires: 2027-03-01` (or `1.3.2027`, `03/2027`) shows a warning.
   When it opens a note, it replaces the list preview. It cannot do that for a locked note and says so.
   Masking only hides values on screen: the text view, search and exports still contain them.
 - **Snippet Builder:** write `{{server}}` or `{{lines|100}}` in a command or prompt and fill the gaps.
@@ -33,7 +33,8 @@ The editor code itself sends nothing; GitHub sees that the page was loaded.
 - **Time Log:** Start and Stop, or lines such as `2027-01-05 08:00-16:30 pause 30 Website` or `2027-01-05 2h 30m Server`.
   `Bereitschaft` or `standby` counts as standby, `Einsatz` or `call-out` as call-out; the first of these words wins.
   A break can be `pause 30`, `pause 30min`, `pause 1 Std.` or `pause 0:30`.
-  Text in quotes is only a description. Lines that are not understood are listed
+  The list below the totals shows what each entry counted: check it, free text is not interpreted.
+  Text in quotes is only a description. Lines with a doubtful time or break are listed
   as not counted. Lines that start with `#` are comments. An entry over midnight counts in the month where it starts.
   Every entry is rounded up to the next quarter hour (0,25 h). Pick another step next to Stop, or write a line
   such as `# round 30` (minutes, `1` = exact). The setting belongs to that note. The note keeps the real times.

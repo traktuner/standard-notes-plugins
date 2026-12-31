@@ -64,6 +64,12 @@ function draw() {
     const copy = el('button', { onclick: () => copyText(csv(), copy) }, 'Copy totals')
     main.append(table, el('div', { class: 'row' }, copy))
   } else if (!open) main.append(el('p', { class: 'muted' }, 'Press Start, or write lines such as "2027-01-05 08:00-16:30 pause 30 Website".'))
+  const done = entries.filter((entry) => !entry.open).reverse().slice(0, 40)
+  const label = { work: 'Work', standby: 'Standby', callout: 'Call-out' }
+  for (const entry of done) {
+    main.append(el('div', { class: 'row' }, el('span', { class: 'label' }, entry.date), el('strong', {}, TimeLog.hours(entry.minutes)),
+      el('span', { class: 'value muted' }, [label[entry.type], entry.pause ? `break ${entry.pause} min` : '', entry.text].filter(Boolean).join(' · '))))
+  }
   if (skipped.length) {
     main.append(el('details', {}, el('summary', { class: 'warn' }, `▲ ${skipped.length} lines not counted`), el('pre', {}, skipped.join('\n'))))
   }
