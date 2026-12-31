@@ -66,7 +66,14 @@ function draw() {
   } else if (!open) main.append(el('p', { class: 'muted' }, 'Press Start, or write lines such as "2027-01-05 08:00-16:30 pause 30 Website".'))
   const done = entries.filter((entry) => !entry.open).reverse().slice(0, 40)
   const label = { work: 'Work', standby: 'Standby', callout: 'Call-out' }
+  const added = TimeLog.addedBreaks(entries)
+  const shown = new Set()
   for (const entry of done) {
+    if (added.has(entry.date) && !shown.has(entry.date)) {
+      shown.add(entry.date)
+      main.append(el('div', { class: 'row' }, el('span', { class: 'label' }, entry.date), el('strong', {}, `+ ${TimeLog.hours(TimeLog.BREAK_ADDED)}`),
+        el('span', { class: 'value muted' }, 'Break added from 6 h')))
+    }
     main.append(el('div', { class: 'row' }, el('span', { class: 'label' }, entry.date), el('strong', {}, TimeLog.hours(entry.minutes)),
       el('span', { class: 'value muted' }, [label[entry.type], entry.pause ? `break ${entry.pause} min` : '', entry.text].filter(Boolean).join(' · '))))
   }

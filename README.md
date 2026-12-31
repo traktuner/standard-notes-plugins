@@ -33,6 +33,7 @@ The editor code itself sends nothing; GitHub sees that the page was loaded.
 - **Time Log:** Start and Stop, or lines such as `2027-01-05 08:00-16:30 pause 30 Website` or `2027-01-05 2h 30m Server`.
   `Bereitschaft` or `standby` counts as standby, `Einsatz` or `call-out` as call-out; the first of these words wins.
   A break can be `pause 30`, `pause 30min`, `pause 1 Std.` or `pause 0:30`.
+  A day with 6 h or more of counted work and call-out time gets 30 minutes added to the totals; standby does not count. The note gets no line for this.
   The list below the totals shows what each entry counted: check it, free text is not interpreted.
   Text in quotes is only a description. Lines with a doubtful time or break are listed
   as not counted. Lines that start with `#` are comments. An entry over midnight counts in the month where it starts.

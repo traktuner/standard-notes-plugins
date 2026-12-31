@@ -1,6 +1,6 @@
 <!doctype html>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-A1NEd8tom+DXkw7WPa4HfyHr8n4dTZluTca16nJXvJk=' 'sha256-3BrYTd6mPulwR92VkF298fjBxs6T4LK1F01SCe30Jjs=' 'sha256-di+uxk0mu1E1lq0Q/Z5wTONPz5aMSJDw5R5v5C+buk0=' 'sha256-/Wq+qgOobVdt38TuhkJi/T9oBh4EXDJMduuWIeQRpYs='; style-src 'unsafe-inline' https: http://127.0.0.1:* http://localhost:*; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-A1NEd8tom+DXkw7WPa4HfyHr8n4dTZluTca16nJXvJk=' 'sha256-3BrYTd6mPulwR92VkF298fjBxs6T4LK1F01SCe30Jjs=' 'sha256-D1PWU7au6SGjyF2Yh7ficvwaVa0kPNHRMno+L+MUH10=' 'sha256-mq4CN7R9RixUTuz6KREEomYVVPEDONF1j//6d0XuveE='; style-src 'unsafe-inline' https: http://127.0.0.1:* http://localhost:*; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <!--
@@ -252,6 +252,23 @@ function rawEditor(note) {
     return { entries, skipped }
   }
 
+  // A day with 6 h or more of work (standby does not count) gets 30 minutes added. The note has no line for it.
+  const BREAK_FROM = 360
+  const BREAK_ADDED = 30
+
+  // date -> the type whose total gets the added break
+  function addedBreaks(entries) {
+    const days = new Map()
+    for (const entry of entries) {
+      if (entry.open || entry.type === 'standby') continue
+      const day = days.get(entry.date) || { minutes: 0, type: 'callout' }
+      day.minutes += entry.minutes
+      if (entry.type === 'work') day.type = 'work'
+      days.set(entry.date, day)
+    }
+    return new Map([...days].filter(([, day]) => day.minutes >= BREAK_FROM).map(([date, day]) => [date, day.type]))
+  }
+
   function totals(entries) {
     const months = new Map()
     for (const entry of entries) {
@@ -260,6 +277,7 @@ function rawEditor(note) {
       sum[entry.type] += entry.minutes
       months.set(entry.month, sum)
     }
+    for (const [date, type] of addedBreaks(entries)) months.get(date.slice(0, 7))[type] += BREAK_ADDED
     return [...months].sort((a, b) => b[0].localeCompare(a[0]))
   }
 
@@ -305,7 +323,7 @@ function rawEditor(note) {
     return `Time log · ${month}: work ${hours(sum.work)}, standby ${hours(sum.standby)}, call-out ${hours(sum.callout)}`
   }
 
-  const api = { parse, totals, start, stop, hours, preview, step, setStep }
+  const api = { parse, totals, addedBreaks, BREAK_ADDED, start, stop, hours, preview, step, setStep }
   if (typeof module !== 'undefined') module.exports = api
   else root.TimeLog = api
 })(this)
@@ -380,7 +398,14 @@ function draw() {
   } else if (!open) main.append(el('p', { class: 'muted' }, 'Press Start, or write lines such as "2027-01-05 08:00-16:30 pause 30 Website".'))
   const done = entries.filter((entry) => !entry.open).reverse().slice(0, 40)
   const label = { work: 'Work', standby: 'Standby', callout: 'Call-out' }
+  const added = TimeLog.addedBreaks(entries)
+  const shown = new Set()
   for (const entry of done) {
+    if (added.has(entry.date) && !shown.has(entry.date)) {
+      shown.add(entry.date)
+      main.append(el('div', { class: 'row' }, el('span', { class: 'label' }, entry.date), el('strong', {}, `+ ${TimeLog.hours(TimeLog.BREAK_ADDED)}`),
+        el('span', { class: 'value muted' }, 'Break added from 6 h')))
+    }
     main.append(el('div', { class: 'row' }, el('span', { class: 'label' }, entry.date), el('strong', {}, TimeLog.hours(entry.minutes)),
       el('span', { class: 'value muted' }, [label[entry.type], entry.pause ? `break ${entry.pause} min` : '', entry.text].filter(Boolean).join(' · '))))
   }

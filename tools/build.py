@@ -8,7 +8,7 @@ import zipfile
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PAGES = "https://traktuner.github.io/standard-notes-plugins"
 # Raise this with every change to an editor: the desktop app downloads a new package only for a higher version.
-EDITOR_VERSION = "1.2.0"
+EDITOR_VERSION = "1.3.0"
 NOTICE = (
     "<!--\nCopyright (C) 2026 traktuner. Licensed under the GNU AGPL, version 3 (see LICENSE).\n"
     "Contains @standardnotes/component-relay 2.2.2, Copyright (C) Standard Notes, GNU AGPL version 3.\n"

@@ -100,6 +100,23 @@
     return { entries, skipped }
   }
 
+  // A day with 6 h or more of work (standby does not count) gets 30 minutes added. The note has no line for it.
+  const BREAK_FROM = 360
+  const BREAK_ADDED = 30
+
+  // date -> the type whose total gets the added break
+  function addedBreaks(entries) {
+    const days = new Map()
+    for (const entry of entries) {
+      if (entry.open || entry.type === 'standby') continue
+      const day = days.get(entry.date) || { minutes: 0, type: 'callout' }
+      day.minutes += entry.minutes
+      if (entry.type === 'work') day.type = 'work'
+      days.set(entry.date, day)
+    }
+    return new Map([...days].filter(([, day]) => day.minutes >= BREAK_FROM).map(([date, day]) => [date, day.type]))
+  }
+
   function totals(entries) {
     const months = new Map()
     for (const entry of entries) {
@@ -108,6 +125,7 @@
       sum[entry.type] += entry.minutes
       months.set(entry.month, sum)
     }
+    for (const [date, type] of addedBreaks(entries)) months.get(date.slice(0, 7))[type] += BREAK_ADDED
     return [...months].sort((a, b) => b[0].localeCompare(a[0]))
   }
 
@@ -153,7 +171,7 @@
     return `Time log · ${month}: work ${hours(sum.work)}, standby ${hours(sum.standby)}, call-out ${hours(sum.callout)}`
   }
 
-  const api = { parse, totals, start, stop, hours, preview, step, setStep }
+  const api = { parse, totals, addedBreaks, BREAK_ADDED, start, stop, hours, preview, step, setStep }
   if (typeof module !== 'undefined') module.exports = api
   else root.TimeLog = api
 })(this)

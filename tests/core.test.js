@@ -32,7 +32,7 @@ test('time log sums ranges, hours, types, midnight and skips unknown lines', () 
   const { entries, skipped } = TimeLog.parse('2027-01-05 08:00-16:30 pause 30 Web\n14.02.2027 0,5 Stunden Server\n2027-01-06 22:00-02:00 Einsatz\n2027-01-07 17:00-07:00 Bereitschaft\nDO 15.01. 2,7 old\n2027-02-30 1 h bad date')
   assert.deepStrictEqual(TimeLog.totals(entries), [
     ['2027-02', { work: 30, standby: 0, callout: 0 }],
-    ['2027-01', { work: 480, standby: 840, callout: 240 }],
+    ['2027-01', { work: 510, standby: 840, callout: 240 }],
   ])
   assert.strictEqual(skipped.length, 2)
 })
